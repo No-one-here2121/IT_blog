@@ -46,6 +46,7 @@ class RoleResponse(BaseModel):
 class UserResponse(UserBase):
     id: int
     is_active: bool
+    is_verified: bool = False
     is_superuser: bool
     created_at: datetime
     roles: List[RoleResponse] = []
@@ -102,8 +103,13 @@ class ForgotPasswordRequest(BaseModel):
 
 
 class ResetPasswordRequest(BaseModel):
-    token: str
+    token: str  # Có thể là mã OTP 6 số hoặc Token JWT khôi phục
     new_password: str
+    email: Optional[EmailStr] = None
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str
 
 
 class MessageResponse(BaseModel):

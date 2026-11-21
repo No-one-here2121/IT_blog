@@ -33,6 +33,37 @@ export default function Login_page({ onNavigate }) {
     }
   }, [currentUser, onNavigate, addToast]);
 
+  // Kiểm tra tham số xác thực email từ URL (?verified=1 hoặc ?verify_token=... hoặc ?verify_error=...)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const verified = params.get("verified");
+    const verifyToken = params.get("verify_token");
+    const verifyError = params.get("verify_error");
+
+    if (verified === "1") {
+      addToast("Xác thực tài khoản thành công! Bạn có thể đăng nhập ngay. 🎉", "success");
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (verifyError === "expired") {
+      addToast("Mã xác thực email đã hết hạn (quá 24 giờ). Vui lòng yêu cầu gửi lại liên kết mới.", "error");
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (verifyError === "invalid") {
+      addToast("Mã xác thực email không hợp lệ hoặc tài khoản đã được kích hoạt trước đó.", "warning");
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (verifyToken) {
+      // Tự động gọi API xác thực nếu người dùng truy cập link dạng /login?verify_token=...
+      api.auth.verifyEmail(verifyToken)
+        .then(() => {
+          addToast("Xác thực tài khoản thành công! Bạn có thể đăng nhập ngay. 🎉", "success");
+        })
+        .catch((err) => {
+          addToast(`Xác thực thất bại: ${err.message}`, "error");
+        })
+        .finally(() => {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        });
+    }
+  }, [addToast]);
+
   if (currentUser) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-base-200 p-4">
@@ -140,7 +171,7 @@ export default function Login_page({ onNavigate }) {
 
     setIsProcessingReset(true);
     try {
-      await api.auth.resetPassword(resetToken.trim(), newPassword);
+      await api.auth.resetPassword(resetToken.trim(), newPassword, forgotEmail ? forgotEmail.trim() : null);
       addToast("Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay. 🎉", "success");
       setPassword(newPassword);
       if (forgotEmail) setIdentifier(forgotEmail);
@@ -435,7 +466,7 @@ export default function Login_page({ onNavigate }) {
             {forgotStep === 1 ? (
               <form onSubmit={handleSendResetEmail} className="space-y-4">
                 <p className="text-xs text-base-content/70">
-                  Nhập địa chỉ email đăng ký tài khoản của bạn. Hệ thống sẽ tạo mã xác nhận để bạn đặt lại mật khẩu mới.
+                  Nhập địa chỉ email đăng ký tài khoản của bạn. Hệ thống sẽ gửi một mã OTP gồm 6 chữ số (có hiệu lực trong 10 phút) vào hộp thư.
                 </p>
                 <div>
                   <label className="label font-bold text-xs text-base-content/80 pb-1">
@@ -457,32 +488,37 @@ export default function Login_page({ onNavigate }) {
                     onClick={() => setForgotStep(2)}
                     className="text-[11px] text-primary hover:underline font-semibold"
                   >
-                    Đã có mã xác nhận? Bấm vào đây
+                    Đã có mã OTP? Bấm vào đây
                   </button>
                   <button
                     type="submit"
                     disabled={isProcessingReset}
                     className="btn btn-sm btn-primary text-white font-bold text-xs rounded-xl"
                   >
-                    {isProcessingReset ? <span className="loading loading-spinner loading-xs"></span> : "Gửi mã xác nhận"}
+                    {isProcessingReset ? <span className="loading loading-spinner loading-xs"></span> : "Gửi mã OTP"}
                   </button>
                 </div>
               </form>
             ) : (
               <form onSubmit={handleResetPasswordSubmit} className="space-y-3">
-                <p className="text-xs text-base-content/70">
-                  Nhập mã Token xác nhận và mật khẩu mới để hoàn tất việc đổi mật khẩu.
-                </p>
+                <div className="bg-primary/5 border border-primary/20 rounded-xl p-3 text-xs text-base-content/80">
+                  <p className="font-semibold text-primary">⏱️ Mã OTP có hiệu lực trong 10 phút</p>
+                  <p className="text-[11px] mt-0.5 text-base-content/60">
+                    Vui lòng kiểm tra hộp thư đến (hoặc mục Thư rác/Spam) của email <strong>{forgotEmail}</strong>.
+                  </p>
+                </div>
+
                 <div>
                   <label className="label font-bold text-xs text-base-content/80 pb-1">
-                    Mã xác nhận (Reset Token):
+                    Mã OTP xác thực (6 chữ số):
                   </label>
                   <input
                     type="text"
                     value={resetToken}
                     onChange={(e) => setResetToken(e.target.value)}
-                    placeholder="Dán mã Token vào đây..."
-                    className="input input-bordered input-sm w-full font-mono text-xs focus:input-primary"
+                    placeholder="Ví dụ: 849201"
+                    maxLength={100}
+                    className="input input-bordered input-sm w-full font-mono text-center tracking-widest text-base font-bold focus:input-primary"
                     required
                   />
                 </div>

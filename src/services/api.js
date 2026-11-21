@@ -142,10 +142,21 @@ export const api = {
         body: JSON.stringify({ email }),
       }),
 
-    resetPassword: (token, newPassword) =>
+    resetPassword: (token, newPassword, email = null) =>
       request("/auth/reset-password", {
         method: "POST",
-        body: JSON.stringify({ token, new_password: newPassword }),
+        body: JSON.stringify({ token, new_password: newPassword, email }),
+      }),
+
+    verifyEmail: (token) =>
+      request(`/auth/verify-email?token=${encodeURIComponent(token)}`, {
+        method: "GET",
+      }),
+
+    resendVerification: (email) =>
+      request("/auth/resend-verification", {
+        method: "POST",
+        body: JSON.stringify({ email }),
       }),
 
 
