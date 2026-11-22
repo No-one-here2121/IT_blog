@@ -259,14 +259,15 @@ export function AuthProvider({ children }) {
       });
 
       if (data?.user) {
-        // Neu tai khoan can Admin phe duyet truoc khi dang nhap
+        // Nếu tài khoản cần xác thực email trước khi đăng nhập (không cần Admin duyệt)
         if (data?.pending_approval || !data?.user?.is_active || !data?.access_token) {
           setAuthModalOpen(false);
-          const pendingMsg = data?.message || "Đăng ký thành công! Tài khoản của bạn đang chờ Quản trị viên (Admin) phê duyệt trước khi có thể đăng nhập.";
+          const verifyMsg = data?.message || "Đăng ký thành công! Vui lòng kiểm tra hộp thư email để kích hoạt tài khoản.";
           return {
             success: true,
-            pending_approval: true,
-            message: pendingMsg,
+            needs_verification: true,
+            pending_approval: false,
+            message: verifyMsg,
             user: data.user
           };
         }

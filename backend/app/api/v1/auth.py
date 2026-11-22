@@ -3,7 +3,7 @@ import re
 import secrets
 import hashlib
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
@@ -133,7 +133,7 @@ def register(
         access_token=None,
         refresh_token=None,
         user=UserResponse.model_validate(new_user),
-        pending_approval=True,
+        pending_approval=False,
         message="Đăng ký tài khoản thành công! Chúng tôi đã gửi email kích hoạt đến hộp thư của bạn. Vui lòng bấm vào liên kết trong email để kích hoạt tài khoản."
     )
 
@@ -176,7 +176,7 @@ def login(login_in: UserLogin, db: Session = Depends(get_db)):
             )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Tài khoản của bạn đang chờ Quản trị viên (Admin) phê duyệt hoặc đã bị tạm khóa. Vui lòng liên hệ Admin!"
+            detail="Tài khoản của bạn đã bị khóa hoặc tạm ngưng hoạt động. Vui lòng liên hệ Quản trị viên để được hỗ trợ!"
         )
 
     access_token = create_access_token(subject=user.id)
@@ -271,6 +271,7 @@ def change_password(
 @router.get("/verify-email")
 def verify_email_get(
     token: str,
+    request: Request,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
@@ -279,19 +280,41 @@ def verify_email_get(
     Sử dụng hàm băm SHA-256 để đối chiếu token bảo mật.
     Sau khi kích hoạt thành công, tự động kích hoạt gửi Welcome Email!
     """
+    # Tự động nhận diện host hiện tại để chuyển hướng chính xác (tránh lỗi port 5173 khi chạy qua Docker/Tunnel)
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    if host and not host.endswith(":8000"):
+        frontend_base = f"{proto}://{host}".rstrip("/")
+    else:
+        frontend_base = settings.FRONTEND_URL.rstrip("/")
+
+    is_json_request = "application/json" in request.headers.get("accept", "").lower()
+
     clean_token = token.strip() if token else ""
     if not clean_token:
-        return RedirectResponse(url=f"{settings.FRONTEND_URL}/login?verify_error=invalid", status_code=302)
+        if is_json_request:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã xác thực không hợp lệ.")
+        return RedirectResponse(url=f"{frontend_base}/login?verify_error=invalid", status_code=302)
 
     token_hash = hashlib.sha256(clean_token.encode("utf-8")).hexdigest()
     user = db.query(User).filter(User.verification_token == token_hash).first()
 
     if not user:
-        return RedirectResponse(url=f"{settings.FRONTEND_URL}/login?verify_error=invalid", status_code=302)
+        if is_json_request:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Mã xác thực không hợp lệ hoặc tài khoản đã được kích hoạt trước đó."
+            )
+        return RedirectResponse(url=f"{frontend_base}/login?verify_error=invalid", status_code=302)
 
     now = datetime.now(timezone.utc)
     if user.verification_token_expires_at and user.verification_token_expires_at < now:
-        return RedirectResponse(url=f"{settings.FRONTEND_URL}/login?verify_error=expired", status_code=302)
+        if is_json_request:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Mã xác thực đã hết hạn. Vui lòng yêu cầu gửi lại email kích hoạt mới."
+            )
+        return RedirectResponse(url=f"{frontend_base}/login?verify_error=expired", status_code=302)
 
     user.is_verified = True
     user.is_active = True
@@ -302,7 +325,10 @@ def verify_email_get(
     # 🚀 Gửi Welcome Email chào mừng thành viên mới
     background_tasks.add_task(send_welcome_email, user.email, user.name)
 
-    return RedirectResponse(url=f"{settings.FRONTEND_URL}/login?verified=1", status_code=302)
+    if is_json_request:
+        return {"message": "Xác thực tài khoản thành công! Bạn có thể đăng nhập ngay bây giờ. 🎉", "success": True}
+
+    return RedirectResponse(url=f"{frontend_base}/login?verified=1", status_code=302)
 
 
 @router.post("/verify-email", response_model=MessageResponse)
@@ -403,7 +429,7 @@ def forgot_password(
 
     return MessageResponse(
         message="Mã OTP khôi phục mật khẩu gồm 6 chữ số đã được gửi tới email của bạn (có hiệu lực trong vòng 10 phút).",
-        reset_token=otp_code
+        reset_token=None
     )
 
 

@@ -149,8 +149,9 @@ export const api = {
       }),
 
     verifyEmail: (token) =>
-      request(`/auth/verify-email?token=${encodeURIComponent(token)}`, {
-        method: "GET",
+      request("/auth/verify-email", {
+        method: "POST",
+        body: JSON.stringify({ token }),
       }),
 
     resendVerification: (email) =>

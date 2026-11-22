@@ -142,10 +142,8 @@ export default function Login_page({ onNavigate }) {
     setIsProcessingReset(true);
     try {
       const res = await api.auth.forgotPassword(forgotEmail.trim());
-      addToast(res.message || "Đã tạo mã xác nhận khôi phục mật khẩu.", "info");
-      if (res?.reset_token) {
-        setResetToken(res.reset_token);
-      }
+      addToast(res.message || "Đã gửi mã OTP khôi phục mật khẩu vào email của bạn.", "info");
+      setResetToken("");
       setForgotStep(2);
     } catch (err) {
       addToast(`Lỗi: ${err.message}`, "error");
@@ -516,7 +514,7 @@ export default function Login_page({ onNavigate }) {
                     type="text"
                     value={resetToken}
                     onChange={(e) => setResetToken(e.target.value)}
-                    placeholder="Ví dụ: 849201"
+                    placeholder="XXXXXX"
                     maxLength={100}
                     className="input input-bordered input-sm w-full font-mono text-center tracking-widest text-base font-bold focus:input-primary"
                     required

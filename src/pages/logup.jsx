@@ -60,16 +60,16 @@ export default function Logup_page({ onNavigate }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-base-200/50 p-4">
         <div className="card bg-base-100 p-8 rounded-3xl shadow-xl text-center max-w-md w-full space-y-5 animate-fade-in border border-base-300">
-          <div className="w-16 h-16 rounded-full bg-warning/15 text-warning mx-auto flex items-center justify-center text-3xl font-bold">
-            ⏳
+          <div className="w-16 h-16 rounded-full bg-primary/15 text-primary mx-auto flex items-center justify-center text-3xl font-bold">
+            ✉️
           </div>
           <div>
-            <span className="badge badge-warning gap-1 text-xs font-bold py-3 px-3 rounded-full mb-2">
-              Chờ Admin duyệt tài khoản
+            <span className="badge badge-primary gap-1 text-xs font-bold py-3 px-3 rounded-full mb-2 text-white">
+              Chờ xác thực Email
             </span>
             <h2 className="text-xl font-black text-base-content mt-1">Đăng ký thành công!</h2>
             <p className="text-sm text-base-content/70 mt-2">
-              Chào mừng <strong>{pendingUser?.name}</strong>! Tài khoản của bạn đã được lưu vào hệ thống.
+              Chào mừng <strong>{pendingUser?.name}</strong>! Vui lòng kiểm tra hộp thư email để kích hoạt tài khoản.
             </p>
           </div>
 
@@ -84,17 +84,17 @@ export default function Logup_page({ onNavigate }) {
             </div>
             <div className="flex justify-between items-center py-1">
               <span className="text-base-content/60">Trạng thái:</span>
-              <span className="inline-flex items-center gap-1 font-bold text-warning">
-                <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse"></span>
-                Chờ phê duyệt
+              <span className="inline-flex items-center gap-1 font-bold text-primary">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+                Chờ xác thực email
               </span>
             </div>
           </div>
 
-          <div className="p-3 bg-amber-500/10 rounded-xl text-xs text-amber-700 dark:text-amber-300 text-left flex items-start gap-2 border border-amber-500/20">
-            <span className="text-base">ℹ️</span>
+          <div className="p-3 bg-primary/10 rounded-xl text-xs text-primary dark:text-primary-content/90 text-left flex items-start gap-2 border border-primary/20">
+            <span className="text-base">💡</span>
             <span>
-              Theo quy định của hệ thống, tài khoản mới tạo cần được <strong>Quản trị viên (Admin) phê duyệt</strong> trước khi có thể đăng nhập.
+              Hệ thống đã gửi liên kết kích hoạt đến email của bạn. Nhấn vào liên kết trong thư để kích hoạt tài khoản ngay mà <strong>không cần Quản trị viên (Admin) phê duyệt</strong>!
             </span>
           </div>
 
@@ -174,7 +174,7 @@ export default function Logup_page({ onNavigate }) {
       const success = typeof result === "object" && result !== null ? result.success : result;
 
       if (success) {
-        if (result?.pending_approval) {
+        if (result?.pending_approval || result?.needs_verification) {
           setRegisteredPending(true);
           setPendingUser({
             name: name.trim(),

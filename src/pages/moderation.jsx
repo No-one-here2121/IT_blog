@@ -3133,7 +3133,7 @@ ${mdRows}
                               }`}
                             >
                               <span className={`w-1.5 h-1.5 rounded-full ${user.is_active ? "bg-success" : "bg-warning animate-pulse"}`}></span>
-                              {user.is_active ? "Hoạt động" : "Chờ duyệt"}
+                              {user.is_active ? "Hoạt động" : "Chưa kích hoạt"}
                             </span>
                           </td>
 
