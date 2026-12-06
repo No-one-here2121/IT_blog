@@ -1,8 +1,15 @@
-def test_feeds_and_search(client):
-    # Register author
-    u = client.post("/api/v1/auth/register", json={
+def test_feeds_and_search(client, db_session):
+    from app.models.user import User
+
+    # Register author, verify & login
+    client.post("/api/v1/auth/register", json={
         "email": "feedauthor@test.com", "username": "feedauthor", "name": "Feed Author", "password": "Password123!"
-    }).json()
+    })
+    author = db_session.query(User).filter(User.username == "feedauthor").first()
+    author.is_active = True
+    author.is_verified = True
+    db_session.commit()
+    u = client.post("/api/v1/auth/login", json={"identifier": "feedauthor", "password": "Password123!"}).json()
     h = {"Authorization": f"Bearer {u['access_token']}"}
 
     # Create distinct posts

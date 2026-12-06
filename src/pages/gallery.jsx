@@ -136,32 +136,22 @@ export default function GalleryPage({ onNavigate }) {
       return;
     }
 
-    let finalCoverUrl = "";
+    let finalCoverUrl;
     setUploading(true);
 
     try {
       if (imageInputMode === "file") {
-        if (!photoFile && !photoPreview) {
+        if (!photoFile) {
           addToast("Vui lòng chọn hoặc tải lên một tệp ảnh!", "warning");
           setUploading(false);
           return;
         }
 
-        if (photoFile) {
-          try {
-            const uploadRes = await api.uploads.uploadImage(photoFile);
-            if (uploadRes?.url) {
-              const rawUrl = uploadRes.url;
-              const serverBase = (import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1").replace("/api/v1", "");
-              finalCoverUrl = rawUrl.startsWith("http") ? rawUrl : `${serverBase}${rawUrl}`;
-            }
-          } catch (uploadErr) {
-            console.warn("Backend file upload fallback to base64 preview:", uploadErr);
-            finalCoverUrl = photoPreview;
-          }
-        } else {
-          finalCoverUrl = photoPreview;
-        }
+        const uploadRes = await api.uploads.uploadImage(photoFile);
+        if (!uploadRes?.url) throw new Error("Máy chủ không trả về đường dẫn ảnh.");
+        const rawUrl = uploadRes.url;
+        const serverBase = (import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1").replace("/api/v1", "");
+        finalCoverUrl = rawUrl.startsWith("http") ? rawUrl : `${serverBase}${rawUrl}`;
       } else {
         if (!photoUrlInput.trim()) {
           addToast("Vui lòng dán liên kết URL hình ảnh!", "warning");

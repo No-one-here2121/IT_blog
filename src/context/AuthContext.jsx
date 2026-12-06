@@ -55,35 +55,18 @@ export function AuthProvider({ children }) {
           localStorage.setItem("it_blog_refresh_token", refreshToken);
         }
       }
-      if (urlParams.get("demoLogin") === "true") {
-        const demoUser = SEED_USERS.find((u) => u.id === "demo_user") || SEED_USERS[0];
-        storage.set(STORAGE_KEYS.USER, demoUser);
-        return demoUser;
-      }
     } catch {
       // ignore
     }
+    const hasBackendToken = Boolean(localStorage.getItem("it_blog_token"));
     const saved = storage.get(STORAGE_KEYS.USER, null);
-    return saved ? normalizeUser(saved) : null;
+    return hasBackendToken && saved ? normalizeUser(saved) : null;
   });
 
   // State dieu khien AuthModal va Pending Action
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [modalMessage, setModalMessage] = useState("");
   const [pendingAction, setPendingAction] = useState(null);
-
-  // State OAuth Modal (Google, GitHub, Facebook)
-  const [oauthModalOpen, setOauthModalOpen] = useState(false);
-  const [oauthProvider, setOauthProvider] = useState("google");
-
-  const openOAuthModal = (provider = "google") => {
-    setOauthProvider(provider);
-    setOauthModalOpen(true);
-  };
-
-  const closeOAuthModal = () => {
-    setOauthModalOpen(false);
-  };
 
   // Khoi phuc phien dang nhap that tu backend qua JWT token khi tai trang
   useEffect(() => {
@@ -132,17 +115,6 @@ export function AuthProvider({ children }) {
           storage.remove(STORAGE_KEYS.USER);
           setCurrentUser(null);
         });
-    } else if (currentUser) {
-      // Nếu có thông tin đăng nhập demo/cũ nhưng chưa có JWT token backend -> tự động cấp token thật
-      api.auth.login("admin@itblog.dev", "AdminPassword123!")
-        .then((data) => {
-          if (data?.user) {
-            const normalized = normalizeUser(data.user);
-            setCurrentUser(normalized);
-            storage.set(STORAGE_KEYS.USER, normalized);
-          }
-        })
-        .catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -259,14 +231,15 @@ export function AuthProvider({ children }) {
       });
 
       if (data?.user) {
-        // Neu tai khoan can Admin phe duyet truoc khi dang nhap
+        // Nếu tài khoản cần xác thực email trước khi đăng nhập (không cần Admin duyệt)
         if (data?.pending_approval || !data?.user?.is_active || !data?.access_token) {
           setAuthModalOpen(false);
-          const pendingMsg = data?.message || "Đăng ký thành công! Tài khoản của bạn đang chờ Quản trị viên (Admin) phê duyệt trước khi có thể đăng nhập.";
+          const verifyMsg = data?.message || "Đăng ký thành công! Vui lòng kiểm tra hộp thư email để kích hoạt tài khoản.";
           return {
             success: true,
-            pending_approval: true,
-            message: pendingMsg,
+            needs_verification: true,
+            pending_approval: false,
+            message: verifyMsg,
             user: data.user
           };
         }
@@ -301,36 +274,13 @@ export function AuthProvider({ children }) {
   };
 
   /**
-   * Dang nhap / Dang ky that qua OAuth 2.0 (Google, GitHub, Facebook)
-   */
-  const loginOAuth = async (provider, oauthData) => {
-    try {
-      const data = await api.auth.oauth(provider, oauthData);
-      if (data?.user) {
-        const normalized = normalizeUser(data.user);
-        setCurrentUser(normalized);
-        setUsers((prev) => [normalized, ...prev.filter((u) => String(u.id) !== String(normalized.id))]);
-        setAuthModalOpen(false);
-        setOauthModalOpen(false);
-        addToast(`Đăng nhập thành công qua ${provider.toUpperCase()}! Chào mừng ${normalized.name}. 🎉`, "success");
-        setTimeout(() => executePendingAction(), 100);
-        return true;
-      }
-    } catch (err) {
-      addToast(err.message || `Đăng nhập qua ${provider} thất bại.`, "error");
-      return false;
-    }
-  };
-
-  /**
    * Dang nhap nhanh 1-cham tai khoan Demo danh cho muc dich xem thu
    */
   /**
    * Thiet lap phien dang nhap tu OAuth callback hoac Token
    */
   /**
-   * Chuyen huong truc tiep toi trang dang nhap Google Account chinh thuc (neu co config)
-   * hoac mo OAuthModal de dang nhap nhanh an toan
+   * Redirect to the configured Google OAuth authorization flow.
    */
   const loginWithGoogle = async () => {
     try {
@@ -340,67 +290,25 @@ export function AuthProvider({ children }) {
         window.location.href = res.authorize_url;
         return;
       }
+      addToast("Google OAuth chưa được cấu hình trên máy chủ.", "error");
     } catch (err) {
-      console.warn("Could not get google auth url via API, opening OAuth modal:", err);
+      addToast(err?.message || "Không thể kết nối dịch vụ đăng nhập Google.", "error");
     }
-    openOAuthModal("google");
-  };
-
-  /**
-   * Chuyen huong truc tiep toi trang dang nhap GitHub chinh thuc (neu co config)
-   * hoac mo OAuthModal de dang nhap nhanh an toan
-   */
-  const loginWithGithub = async () => {
-    try {
-      const state = window.location.origin;
-      const res = await api.auth.getOAuthAuthorizeUrl("github", undefined, state);
-      if (res?.is_configured && res?.authorize_url) {
-        window.location.href = res.authorize_url;
-        return;
-      }
-    } catch (err) {
-      console.warn("Could not get github auth url via API, opening OAuth modal:", err);
-    }
-    openOAuthModal("github");
-  };
-
-  const setAuthenticatedSession = (accessToken, refreshToken, rawUser) => {
-    if (accessToken) {
-      localStorage.setItem("it_blog_token", accessToken);
-    }
-    if (refreshToken) {
-      localStorage.setItem("it_blog_refresh_token", refreshToken);
-    }
-    if (rawUser) {
-      const normalized = normalizeUser(rawUser);
-      setCurrentUser(normalized);
-      setUsers((prev) => [normalized, ...prev.filter((u) => String(u.id) !== String(normalized.id))]);
-      storage.set(STORAGE_KEYS.USER, normalized);
-      setAuthModalOpen(false);
-      setOauthModalOpen(false);
-      addToast(`Đăng nhập thành công! Chào mừng ${normalized.name}. 🎉`, "success");
-      setTimeout(() => executePendingAction(), 100);
-      return normalized;
-    }
-    return null;
   };
 
   const loginDemo = async (role = "admin") => {
     let email = "admin@itblog.dev";
     let password = "AdminPassword123!";
     let roleLabel = "Quản trị viên (Admin) 👑";
-    let fallbackId = "demo_admin";
 
     if (role === "moderator") {
       email = "admin@itblog.dev";
       password = "AdminPassword123!";
       roleLabel = "Kiểm duyệt viên (Moderator) 🛡️";
-      fallbackId = "demo_moderator";
     } else if (role === "user") {
       email = "hoang.dev@itblog.vn";
       password = "DevPassword123!";
       roleLabel = "Thành viên Kỹ sư (User) 👤";
-      fallbackId = "demo_user";
     }
 
     try {
@@ -413,20 +321,8 @@ export function AuthProvider({ children }) {
         setTimeout(() => executePendingAction(), 100);
         return true;
       }
-    } catch {
-      // Backend offline fallback
-    }
-
-    let targetUser = SEED_USERS.find((u) => u.id === fallbackId || u.role === role);
-    if (!targetUser) targetUser = SEED_USERS[0];
-
-    if (targetUser) {
-      const normalized = normalizeUser(targetUser);
-      setCurrentUser(normalized);
-      setAuthModalOpen(false);
-      addToast(`Đã đăng nhập tài khoản trải nghiệm: ${normalized.name} (${roleLabel})`, "success");
-      setTimeout(() => executePendingAction(), 100);
-      return true;
+    } catch (err) {
+      addToast(err?.message || "Không thể đăng nhập tài khoản thử nghiệm trên máy chủ.", "error");
     }
     return false;
   };
@@ -454,23 +350,19 @@ export function AuthProvider({ children }) {
   const updateProfile = async ({ name, bio, avatar }) => {
     if (!currentUser) return false;
 
-    const updatedUser = {
-      ...currentUser,
-      name: name !== undefined ? name : currentUser.name,
-      bio: bio !== undefined ? bio : currentUser.bio,
-      avatar: avatar !== undefined ? avatar : currentUser.avatar
-    };
-
     try {
-      await api.users.updateProfile({ name, bio, avatar });
-    } catch {
-      // ignore
+      const saved = await api.users.updateProfile({ name, bio, avatar });
+      if (!saved?.id) return false;
+      const updatedUser = normalizeUser(saved);
+      setCurrentUser(updatedUser);
+      setUsers((prev) => prev.map((u) => (String(u.id) === String(updatedUser.id) ? updatedUser : u)));
+      storage.set(STORAGE_KEYS.USER, updatedUser);
+      addToast("Cập nhật thông tin hồ sơ thành công!", "success");
+      return true;
+    } catch (err) {
+      addToast(err?.message || "Cập nhật hồ hồ sơ thất bại.", "error");
+      return false;
     }
-
-    setCurrentUser(updatedUser);
-    setUsers((prev) => prev.map((u) => (String(u.id) === String(updatedUser.id) ? updatedUser : u)));
-    addToast("Cập nhật thông tin hồ sơ thành công!", "success");
-    return true;
   };
 
   /**
@@ -559,14 +451,7 @@ export function AuthProvider({ children }) {
         login,
         loginDemo,
         register,
-        loginOAuth,
         loginWithGoogle,
-        loginWithGithub,
-        setAuthenticatedSession,
-        oauthModalOpen,
-        oauthProvider,
-        openOAuthModal,
-        closeOAuthModal,
         logout,
         updateProfile,
         toggleFollow

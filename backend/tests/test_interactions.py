@@ -1,11 +1,21 @@
-def test_like_and_bookmark(client):
-    # Register 2 users
-    u1 = client.post("/api/v1/auth/register", json={
+def test_like_and_bookmark(client, db_session):
+    from app.models.user import User
+
+    # Register 2 users, verify & login
+    client.post("/api/v1/auth/register", json={
         "email": "user1@test.com", "username": "user1", "name": "User One", "password": "Password123!"
-    }).json()
-    u2 = client.post("/api/v1/auth/register", json={
+    })
+    client.post("/api/v1/auth/register", json={
         "email": "user2@test.com", "username": "user2", "name": "User Two", "password": "Password123!"
-    }).json()
+    })
+    for uname in ("user1", "user2"):
+        usr = db_session.query(User).filter(User.username == uname).first()
+        usr.is_active = True
+        usr.is_verified = True
+    db_session.commit()
+
+    u1 = client.post("/api/v1/auth/login", json={"identifier": "user1", "password": "Password123!"}).json()
+    u2 = client.post("/api/v1/auth/login", json={"identifier": "user2", "password": "Password123!"}).json()
 
     h1 = {"Authorization": f"Bearer {u1['access_token']}"}
     h2 = {"Authorization": f"Bearer {u2['access_token']}"}

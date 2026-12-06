@@ -63,7 +63,7 @@ if (!pythonCmd) {
     try {
       execSync(`"${pythonCmd}" -m pip install -r backend/requirements.txt`, { stdio: 'inherit' });
       console.log('\x1b[32m%s\x1b[0m', '✅ Đã cài đặt xong thư viện backend!');
-    } catch (err) {
+    } catch {
       console.warn('\x1b[33m%s\x1b[0m', '⚠️ Cài đặt tự động gặp sự cố, bạn có thể chạy: pip install -r backend/requirements.txt');
     }
   }
@@ -95,7 +95,7 @@ if (!fs.existsSync(nodeModulesPath)) {
     const npmCmd = isWindows ? 'npm.cmd' : 'npm';
     execSync(`${npmCmd} install`, { cwd: __dirname, stdio: 'inherit' });
     console.log('\x1b[32m%s\x1b[0m', '✅ Đã cài đặt xong thư viện Frontend!');
-  } catch (err) {
+  } catch {
     console.warn('\x1b[33m%s\x1b[0m', '⚠️ Cài đặt tự động npm gặp sự cố, bạn có thể chạy: npm install');
   }
 }
@@ -132,7 +132,9 @@ function cleanup() {
       } else {
         backendProcess.kill('SIGINT');
       }
-    } catch {}
+    } catch {
+      // Ignore process cleanup error
+    }
   }
   if (frontendProcess) {
     try {
@@ -141,7 +143,9 @@ function cleanup() {
       } else {
         frontendProcess.kill('SIGINT');
       }
-    } catch {}
+    } catch {
+      // Ignore process cleanup error
+    }
   }
   process.exit(0);
 }

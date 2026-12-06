@@ -95,7 +95,7 @@ async function request(endpoint, options = {}) {
     }
     const raw = String(error?.message || error || "");
     if (/failed to fetch|networkerror|network request failed|load failed/i.test(raw) || error instanceof TypeError) {
-      throw new Error("Không kết nối được máy chủ backend (http://localhost:8000). Hãy bật backend rồi thử lại.");
+      throw new Error("Không kết nối được máy chủ backend (http://localhost:8000). Hãy bật backend rồi thử lại.", { cause: error });
     }
     throw error;
   }
@@ -142,10 +142,22 @@ export const api = {
         body: JSON.stringify({ email }),
       }),
 
-    resetPassword: (token, newPassword) =>
+    resetPassword: (token, newPassword, email = null) =>
       request("/auth/reset-password", {
         method: "POST",
-        body: JSON.stringify({ token, new_password: newPassword }),
+        body: JSON.stringify({ token, new_password: newPassword, email }),
+      }),
+
+    verifyEmail: (token) =>
+      request("/auth/verify-email", {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      }),
+
+    resendVerification: (email) =>
+      request("/auth/resend-verification", {
+        method: "POST",
+        body: JSON.stringify({ email }),
       }),
 
 
@@ -821,6 +833,11 @@ const wsUrl = `${base}/notifications/ws?token=${token}`;
         body: formData,
       });
     },
+  },
+
+  media: {
+    searchGifs: (query) =>
+      request(`/media/gifs?${new URLSearchParams({ query })}`),
   },
 
   // Series / Post Playlist (Chuỗi bài viết ghép từ nhiều bài)

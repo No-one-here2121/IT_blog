@@ -5,7 +5,8 @@ from app.models.course import Course
 from app.models.post import Post
 
 
-def test_create_and_get_quiz_question(client: TestClient, db_session: Session):
+def test_create_and_get_quiz_question(client: TestClient, db_session: Session, admin_token: str):
+    headers = {"Authorization": f"Bearer {admin_token}"}
     # 1. Create a quiz question
     payload = {
         "language": "React",
@@ -15,7 +16,7 @@ def test_create_and_get_quiz_question(client: TestClient, db_session: Session):
         "explanation": "useActionState quản lý form action và loading state.",
         "difficulty": "medium"
     }
-    response = client.post("/api/v1/quiz/questions", json=payload)
+    response = client.post("/api/v1/quiz/questions", json=payload, headers=headers)
     assert response.status_code == 201
     data = response.json()
     assert data["ok"] is True
@@ -78,14 +79,15 @@ def test_submit_quiz_answers(client: TestClient, db_session: Session):
     assert wrong_data["details"][0]["is_correct"] is False
 
 
-def test_generate_quiz_fallback(client: TestClient, db_session: Session):
+def test_generate_quiz_fallback(client: TestClient, db_session: Session, admin_token: str):
+    headers = {"Authorization": f"Bearer {admin_token}"}
     # Test generation with fallback when AI is not configured or in test mode
     payload = {
         "language": "FastAPI",
         "count": 3,
         "difficulty": "easy"
     }
-    res = client.post("/api/v1/quiz/generate", json=payload)
+    res = client.post("/api/v1/quiz/generate", json=payload, headers=headers)
     assert res.status_code == 201
     data = res.json()
     assert data["ok"] is True

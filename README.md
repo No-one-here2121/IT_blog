@@ -181,7 +181,15 @@ Hệ thống được thiết kế theo kiến trúc module hóa với 15 phân 
    pip install -r requirements.txt
    ```
 
-4. Cấu hình khóa Gemini trong `backend/.env` (sao chép từ `.env.example`): dùng `GEMINI_API_KEY` cho một khóa hoặc `GEMINI_API_KEYS` cho danh sách khóa phân tách bằng dấu phẩy. Mô hình mặc định là `gemini-3.1-flash-lite`. Khi chạy Docker Compose, đặt các biến này trong file `.env` ở thư mục gốc của dự án.
+4. Sao chép `.env.example` thành `.env` ở thư mục gốc dự án và cấu hình các khóa API tại đó (hoặc dùng `backend/.env` khi chạy backend trực tiếp). Dùng `GEMINI_API_KEY` cho một khóa Gemini hoặc `GEMINI_API_KEYS` cho danh sách khóa phân tách bằng dấu phẩy; mô hình mặc định là `gemini-3.1-flash-lite`. Tìm GIF trong bình luận/phản hồi cần `GIPHY_API_KEY` từ trang quản lý nhà phát triển GIPHY. Không đặt khóa này trong biến frontend `VITE_*` hoặc gửi khóa lên trình duyệt. Docker Compose tự truyền các biến từ `.env` gốc vào backend.
+
+   Đăng nhập Google cần `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` và `GOOGLE_REDIRECT_URI`. Ảnh tải lên được lưu trong `backend/uploads` (thư mục này được bind-mount vào container).
+
+   Để tạo riêng tài khoản admin và user mà không nạp bài viết mẫu:
+   ```powershell
+   docker compose exec backend python -m app.scripts.seed_accounts
+   ```
+   Có thể đổi email, username và mật khẩu qua `FIRST_SUPERUSER_*` và `DEFAULT_USER_*` trong `.env` trước khi chạy lệnh. Mật khẩu mặc định dành riêng cho phát triển; hãy thay chúng trước khi triển khai thật.
 
 5. Khởi chạy máy chủ Backend Uvicorn:
    ```bash
@@ -216,7 +224,7 @@ Hệ thống IT Blog áp dụng mô hình phân quyền bảo mật 4 cấp đ�
 |:---|:---|:---|:---|
 | **👑 Quản trị viên Tối cao (Admin)** | `admin@itblog.dev`<br>*(Hoặc bấm nút Demo "Admin")* | `AdminPassword123!` | • Toàn quyền truy cập tab **⚙️ Cài đặt hệ thống**.<br>• Xóa bài viết & xóa mọi bình luận trực tiếp trên Newfeed.<br>• Ghim bài viết lên đầu trang chủ Newfeed.<br>• **Độc quyền xuất dữ liệu Markdown (.md)** trên toàn hệ thống.<br>• Cấu hình cụm Gemini AI Multi-Key Pool, kích hoạt cào tin tự động.<br>• Quản lý phân quyền thành viên (Thăng/Hạ cấp Mod, Khóa tài khoản). |
 | **🛡️ Kiểm duyệt viên (Moderator)** | `nam.le@techvn.io`<br>*(Hoặc bấm nút Demo "Moderator")* | `ModPassword123!` | • Truy cập phân hệ kiểm duyệt nội dung trong **⚙️ Cài đặt hệ thống**.<br>• Phê duyệt / Từ chối bài viết chờ duyệt, xử lý báo cáo vi phạm.<br>• Xóa bài viết & bình luận vi phạm trực tiếp trên Newfeed.<br>• ❌ **Không có quyền** xuất tệp Markdown (.md) (nút bị ẩn & khóa).<br>• ❌ **Không có quyền** thay đổi tham số cấu hình hệ thống toàn cục. |
-| **💻 Thành viên Cộng đồng (User)** | `hoang.dev@itblog.vn`<br>*(Hoặc bấm nút Demo "User")* | `UserPassword123!` | • Đọc bài, viết bài kỹ thuật mới, chỉnh sửa/xóa bài của chính mình.<br>• Bình luận, phản hồi thảo luận đa cấp, xóa bình luận của chính mình.<br>• Tham gia học khóa học, đánh dấu lộ trình, làm bài thi trắc nghiệm.<br>• Ứng tuyển việc làm IT, đăng ký vé tham gia sự kiện công nghệ.<br>• ❌ **Bị chặn (403 Forbidden)** khi truy cập vào tab **Cài đặt hệ thống**.<br>• ❌ **Không thể** xóa bài viết hoặc bình luận của người khác.<br>• ❌ **Không có quyền** xuất dữ liệu Markdown (.md). |
+| **💻 Thành viên Cộng đồng (User)** | `hoang.dev@itblog.vn`<br>*(Hoặc bấm nút Demo "User")* | `DevPassword123!` (mặc định; đổi qua `DEFAULT_USER_PASSWORD`) | • Đọc bài, viết bài kỹ thuật mới, chỉnh sửa/xóa bài của chính mình.<br>• Bình luận, phản hồi thảo luận đa cấp, xóa bình luận của chính mình.<br>• Tham gia học khóa học, đánh dấu lộ trình, làm bài thi trắc nghiệm.<br>• Ứng tuyển việc làm IT, đăng ký vé tham gia sự kiện công nghệ.<br>• ❌ **Bị chặn (403 Forbidden)** khi truy cập vào tab **Cài đặt hệ thống**.<br>• ❌ **Không thể** xóa bài viết hoặc bình luận của người khác.<br>• ❌ **Không có quyền** xuất dữ liệu Markdown (.md). |
 | **🌐 Khách Vãng Lai (Guest)** | *Chưa đăng nhập* | *Không cần* | • **Xem công khai:** Danh sách bài viết, Khóa học, Lộ trình, Chủ đề trắc nghiệm, Việc làm, Sự kiện và Top 10 Bảng xếp hạng.<br>• **Tác vụ yêu cầu đăng nhập:** Bắt đầu làm bài trắc nghiệm, nộp hồ sơ xin việc, đăng ký vé sự kiện, bấm Like/Bookmark/Bình luận, Viết bài mới. |
 
 ### 📊 Bảng Đối Chiếu Ma Trận Quyền Truy Cập Nghiệp Vụ

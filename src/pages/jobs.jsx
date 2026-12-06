@@ -531,7 +531,7 @@ ${rows}
               location: loc
             };
           });
-          setJobs((prev) => {
+          setJobs(() => {
             const apiTitles = new Set(apiJobs.map((j) => normalizeText(j.title)));
             const remaining = INITIAL_JOBS.filter(
               (init) => !apiTitles.has(normalizeText(init.title))

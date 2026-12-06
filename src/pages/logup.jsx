@@ -4,7 +4,7 @@ import { useToast } from "../context/ToastContext";
 import ThemeToggle from "../components/ThemeToggle";
 
 export default function Logup_page({ onNavigate }) {
-  const { currentUser, register, loginDemo, loginWithGoogle, loginWithGithub } = useAuth();
+  const { currentUser, register, loginDemo, loginWithGoogle } = useAuth();
   const { addToast } = useToast();
 
   const [name, setName] = useState("");
@@ -60,16 +60,16 @@ export default function Logup_page({ onNavigate }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-base-200/50 p-4">
         <div className="card bg-base-100 p-8 rounded-3xl shadow-xl text-center max-w-md w-full space-y-5 animate-fade-in border border-base-300">
-          <div className="w-16 h-16 rounded-full bg-warning/15 text-warning mx-auto flex items-center justify-center text-3xl font-bold">
-            ⏳
+          <div className="w-16 h-16 rounded-full bg-primary/15 text-primary mx-auto flex items-center justify-center text-3xl font-bold">
+            ✉️
           </div>
           <div>
-            <span className="badge badge-warning gap-1 text-xs font-bold py-3 px-3 rounded-full mb-2">
-              Chờ Admin duyệt tài khoản
+            <span className="badge badge-primary gap-1 text-xs font-bold py-3 px-3 rounded-full mb-2 text-white">
+              Chờ xác thực Email
             </span>
             <h2 className="text-xl font-black text-base-content mt-1">Đăng ký thành công!</h2>
             <p className="text-sm text-base-content/70 mt-2">
-              Chào mừng <strong>{pendingUser?.name}</strong>! Tài khoản của bạn đã được lưu vào hệ thống.
+              Chào mừng <strong>{pendingUser?.name}</strong>! Vui lòng kiểm tra hộp thư email để kích hoạt tài khoản.
             </p>
           </div>
 
@@ -84,17 +84,17 @@ export default function Logup_page({ onNavigate }) {
             </div>
             <div className="flex justify-between items-center py-1">
               <span className="text-base-content/60">Trạng thái:</span>
-              <span className="inline-flex items-center gap-1 font-bold text-warning">
-                <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse"></span>
-                Chờ phê duyệt
+              <span className="inline-flex items-center gap-1 font-bold text-primary">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+                Chờ xác thực email
               </span>
             </div>
           </div>
 
-          <div className="p-3 bg-amber-500/10 rounded-xl text-xs text-amber-700 dark:text-amber-300 text-left flex items-start gap-2 border border-amber-500/20">
-            <span className="text-base">ℹ️</span>
+          <div className="p-3 bg-primary/10 rounded-xl text-xs text-primary dark:text-primary-content/90 text-left flex items-start gap-2 border border-primary/20">
+            <span className="text-base">💡</span>
             <span>
-              Theo quy định của hệ thống, tài khoản mới tạo cần được <strong>Quản trị viên (Admin) phê duyệt</strong> trước khi có thể đăng nhập.
+              Hệ thống đã gửi liên kết kích hoạt đến email của bạn. Nhấn vào liên kết trong thư để kích hoạt tài khoản ngay mà <strong>không cần Quản trị viên (Admin) phê duyệt</strong>!
             </span>
           </div>
 
@@ -174,7 +174,7 @@ export default function Logup_page({ onNavigate }) {
       const success = typeof result === "object" && result !== null ? result.success : result;
 
       if (success) {
-        if (result?.pending_approval) {
+        if (result?.pending_approval || result?.needs_verification) {
           setRegisteredPending(true);
           setPendingUser({
             name: name.trim(),
@@ -507,8 +507,8 @@ export default function Logup_page({ onNavigate }) {
           </span>
         </div>
 
-        {/* 2 Nút Đăng nhập Mạng xã hội: Google & GitHub */}
-        <div className="grid grid-cols-2 gap-3">
+        {/* Google OAuth */}
+        <div className="grid grid-cols-1 gap-3">
           {/* Google - Chuyen huong truc tiep toi Google OAuth */}
           <button
             type="button"
@@ -525,18 +525,6 @@ export default function Logup_page({ onNavigate }) {
             <span className="font-bold">Google</span>
           </button>
 
-          {/* Github - Chuyen huong truc tiep toi GitHub OAuth */}
-          <button
-            type="button"
-            onClick={loginWithGithub}
-            className="btn btn-sm btn-outline border-base-300 hover:bg-base-200 normal-case text-xs font-semibold gap-2 px-3 h-10 rounded-xl transition-all shadow-xs hover:border-primary/50"
-            title="Đăng nhập trực tiếp bằng tài khoản GitHub"
-          >
-            <svg className="w-4 h-4 text-base-content shrink-0" fill="currentColor" viewBox="0 0 24 24">
-              <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
-            </svg>
-            <span className="font-bold">GitHub</span>
-          </button>
         </div>
 
         {/* Nút đăng nhập Demo 1-chạm */}

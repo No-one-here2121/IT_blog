@@ -20,6 +20,15 @@ async def lifespan(app: FastAPI):
     # Initialize database tables on startup if not already created
     try:
         Base.metadata.create_all(bind=engine)
+        # Ensure new email auth & verification columns exist in existing PostgreSQL table
+        if engine.dialect.name == "postgresql":
+            from sqlalchemy import text
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;"))
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_token VARCHAR(255);"))
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_token_expires_at TIMESTAMPTZ;"))
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_otp VARCHAR(100);"))
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_otp_expires_at TIMESTAMPTZ;"))
     except Exception as e:
         print(f"Warning: Database auto-init skipped or failed: {e}")
     yield
@@ -111,11 +120,15 @@ async def google_oauth_callback(
     Handles the Google OAuth redirect callback from accounts.google.com.
     Exchanges code for tokens, synchronizes user in DB, and directly redirects to frontend with JWT tokens.
     """
-    target_frontend = state.rstrip('/') if (state and state.startswith('http')) else settings.FRONTEND_URL.rstrip('/')
+    allowed_frontends = {settings.FRONTEND_URL.rstrip("/")}
+    allowed_frontends.update(origin.rstrip("/") for origin in settings.CORS_ORIGINS)
+    target_frontend = state.rstrip("/") if state and state.rstrip("/") in allowed_frontends else settings.FRONTEND_URL.rstrip("/")
 
     if error or not code:
         err_msg = error or "Authorization code was not provided."
         return RedirectResponse(url=f"{target_frontend}/login?error={err_msg}", status_code=302)
+    if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
+        return RedirectResponse(url=f"{target_frontend}/login?error=GoogleOAuthNotConfigured", status_code=302)
 
     # 1. Exchange authorization code with Google for tokens
     token_url = "https://oauth2.googleapis.com/token"
@@ -124,7 +137,7 @@ async def google_oauth_callback(
         "client_secret": settings.GOOGLE_CLIENT_SECRET,
         "code": code,
         "grant_type": "authorization_code",
-        "redirect_uri": "http://localhost:8000/auth/google/callback"
+        "redirect_uri": settings.GOOGLE_REDIRECT_URI
     }
 
     resolved_email = None
@@ -148,7 +161,7 @@ async def google_oauth_callback(
             )
             if userinfo_resp.status_code == 200:
                 userinfo = userinfo_resp.json()
-                resolved_email = (userinfo.get("email") or "").lower().strip()
+                resolved_email = (userinfo.get("email") or "").lower().strip() if userinfo.get("email_verified") else None
                 resolved_name = userinfo.get("name") or resolved_email.split("@")[0]
                 resolved_avatar = userinfo.get("picture")
 
@@ -200,114 +213,6 @@ async def google_oauth_callback(
     jwt_refresh = create_refresh_token(subject=user.id)
 
     # 5. Direct HTTP 302 Redirect to Frontend carrying JWT tokens in URL
-    redirect_url = f"{target_frontend}/?auth_token={jwt_access}&refresh_token={jwt_refresh}&oauth_success=true"
-    return RedirectResponse(url=redirect_url, status_code=302)
-
-
-@oauth_callback_router.get("/auth/github/callback")
-@oauth_callback_router.get("/api/v1/auth/github/callback")
-async def github_oauth_callback(
-    code: Optional[str] = Query(None),
-    error: Optional[str] = Query(None),
-    state: Optional[str] = Query(None),
-    db: Session = Depends(get_db)
-):
-    """
-    Handles the GitHub OAuth redirect callback.
-    """
-    target_frontend = state.rstrip('/') if (state and state.startswith('http')) else settings.FRONTEND_URL.rstrip('/')
-
-    if error or not code:
-        return RedirectResponse(url=f"{target_frontend}/login?error=GitHubAuthCancelled", status_code=302)
-
-    resolved_email = None
-    resolved_name = None
-    resolved_avatar = None
-
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            token_resp = await client.post(
-                "https://github.com/login/oauth/access_token",
-                data={
-                    "client_id": settings.GITHUB_CLIENT_ID or "Iv1.b507a6f87d4efb63",
-                    "client_secret": settings.GITHUB_CLIENT_SECRET or "",
-                    "code": code
-                },
-                headers={"Accept": "application/json"}
-            )
-            token_data = token_resp.json()
-            gh_access_token = token_data.get("access_token")
-            if not gh_access_token:
-                return RedirectResponse(url=f"{target_frontend}/login?error=GitHubTokenFailed", status_code=302)
-
-            user_resp = await client.get(
-                "https://api.github.com/user",
-                headers={"Authorization": f"Bearer {gh_access_token}", "Accept": "application/json"}
-            )
-            if user_resp.status_code == 200:
-                gh_user = user_resp.json()
-                resolved_name = gh_user.get("name") or gh_user.get("login")
-                resolved_avatar = gh_user.get("avatar_url")
-                resolved_email = gh_user.get("email")
-
-                if not resolved_email:
-                    emails_resp = await client.get(
-                        "https://api.github.com/user/emails",
-                        headers={"Authorization": f"Bearer {gh_access_token}", "Accept": "application/json"}
-                    )
-                    if emails_resp.status_code == 200:
-                        emails_list = emails_resp.json()
-                        primary = next((e["email"] for e in emails_list if e.get("primary")), None)
-                        if primary:
-                            resolved_email = primary
-                        elif emails_list:
-                            resolved_email = emails_list[0].get("email")
-
-    except Exception as e:
-        print(f"GitHub OAuth error: {e}")
-        return RedirectResponse(url=f"{target_frontend}/login?error=GitHubConnectionError", status_code=302)
-
-    if not resolved_email:
-        return RedirectResponse(url=f"{target_frontend}/login?error=NoEmailFromGitHub", status_code=302)
-
-    resolved_email = resolved_email.lower().strip()
-    user = db.query(User).filter(User.email == resolved_email).first()
-    if not user:
-        clean_base = re.sub(r"[^a-zA-Z0-9_.-]", "", resolved_email.split("@")[0]).lower()
-        if len(clean_base) < 3:
-            clean_base = f"gh_{clean_base}"
-        unique_username = clean_base
-        idx = 1
-        while db.query(User).filter(User.username == unique_username).first():
-            unique_username = f"{clean_base}_{idx}"
-            idx += 1
-
-        user = User(
-            email=resolved_email,
-            username=unique_username,
-            name=resolved_name or unique_username,
-            hashed_password=get_password_hash(secrets.token_urlsafe(32)),
-            avatar=resolved_avatar or f"https://api.dicebear.com/7.x/bottts/svg?seed={unique_username}",
-            is_active=True
-        )
-        default_role = db.query(Role).filter(Role.name == "user").first()
-        if not default_role:
-            default_role = Role(name="user", description="Thành viên tiêu chuẩn")
-            db.add(default_role)
-            db.flush()
-        user.roles.append(default_role)
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    else:
-        if not user.avatar and resolved_avatar:
-            user.avatar = resolved_avatar
-        user.is_active = True
-        db.commit()
-        db.refresh(user)
-
-    jwt_access = create_access_token(subject=user.id)
-    jwt_refresh = create_refresh_token(subject=user.id)
     redirect_url = f"{target_frontend}/?auth_token={jwt_access}&refresh_token={jwt_refresh}&oauth_success=true"
     return RedirectResponse(url=redirect_url, status_code=302)
 

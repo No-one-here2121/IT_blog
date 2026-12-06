@@ -11,17 +11,15 @@ def test_register_and_login(client, db_session):
     res = client.post("/api/v1/auth/register", json=reg_payload)
     assert res.status_code == 201
     data = res.json()
-    assert data["pending_approval"] is True
+    assert data["pending_approval"] is False
     assert data["user"]["email"] == "testuser@example.com"
     assert data["user"]["username"] == "testuser"
 
-    # Newly registered user is inactive pending admin approval
+    # User verifies account
     u = db_session.query(User).filter(User.username == "testuser").first()
     assert u is not None
-    assert u.is_active is False
-
-    # Admin approves user
     u.is_active = True
+    u.is_verified = True
     db_session.commit()
 
     # 2. Login with credentials

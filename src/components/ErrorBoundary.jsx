@@ -62,7 +62,7 @@ export default class ErrorBoundary extends React.Component {
             </button>
           </div>
 
-          {process.env.NODE_ENV !== "production" && this.state.error && (
+          {import.meta.env.DEV && this.state.error && (
             <details className="mt-4 text-left p-3 rounded-xl bg-base-200 text-xs font-mono text-error/80 overflow-auto max-h-48">
               <summary className="cursor-pointer font-bold mb-1">Chi tiết lỗi kỹ thuật (Dev)</summary>
               <pre className="whitespace-pre-wrap">{this.state.error.stack}</pre>

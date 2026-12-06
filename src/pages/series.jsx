@@ -61,7 +61,22 @@ export default function SeriesPage({ onNavigate, params = {} }) {
   };
 
   useEffect(() => {
-    loadSeries();
+    let cancelled = false;
+    api.series.list()
+      .then((data) => {
+        if (!cancelled && Array.isArray(data) && data.length > 0) {
+          setSeriesList(data);
+        }
+      })
+      .catch(() => {
+        // Keep seed series
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Filter series
@@ -220,7 +235,7 @@ export default function SeriesPage({ onNavigate, params = {} }) {
                   {selectedSeries.posts_count || selectedSeries.items?.length || 0} bài viết
                 </span>
                 <span className="text-xs text-base-content/50">
-                  Cập nhật: {new Date(selectedSeries.updated_at || selectedSeries.created_at || Date.now()).toLocaleDateString("vi-VN")}
+                  Cập nhật: {(selectedSeries.updated_at || selectedSeries.created_at) ? new Date(selectedSeries.updated_at || selectedSeries.created_at).toLocaleDateString("vi-VN") : "Gần đây"}
                 </span>
               </div>
 

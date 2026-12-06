@@ -47,6 +47,24 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_API_KEYS=${GEMINI_API_KEYS:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      - SMTP_HOST=${SMTP_HOST:-smtp.gmail.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - EMAILS_FROM_EMAIL=${EMAILS_FROM_EMAIL:-}
+      - EMAILS_FROM_NAME=${EMAILS_FROM_NAME:-IT Blog}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:5173}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-http://localhost:8000/auth/google/callback}
+      - GIPHY_API_KEY=${GIPHY_API_KEY:-}
+      - FIRST_SUPERUSER_EMAIL=${FIRST_SUPERUSER_EMAIL:-admin@itblog.dev}
+      - FIRST_SUPERUSER_USERNAME=${FIRST_SUPERUSER_USERNAME:-admin}
+      - FIRST_SUPERUSER_PASSWORD=${FIRST_SUPERUSER_PASSWORD:-AdminPassword123!}
+      - DEFAULT_USER_EMAIL=${DEFAULT_USER_EMAIL:-hoang.dev@itblog.vn}
+      - DEFAULT_USER_USERNAME=${DEFAULT_USER_USERNAME:-hoang_dev}
+      - DEFAULT_USER_PASSWORD=${DEFAULT_USER_PASSWORD:-DevPassword123!}
+      - DEFAULT_USER_NAME=${DEFAULT_USER_NAME:-Nguyễn Văn Hoàng}
     volumes:
       - ./backend:/app
     depends_on:

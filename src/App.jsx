@@ -23,7 +23,6 @@ import SeriesPage from "./pages/series";
 import GalleryPage from "./pages/gallery";
 
 import AuthModal from "./components/AuthModal";
-import OAuthModal from "./components/OAuthModal";
 import Navbar from "./components/navigator";
 import Foot from "./components/footer";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -154,7 +153,7 @@ export function parseRouteFromLocation() {
 }
 
 function AppContent() {
-  const { loginDemo, requireAuth, currentUser, oauthModalOpen, oauthProvider, closeOAuthModal } = useAuth();
+  const { loginDemo, requireAuth, currentUser } = useAuth();
 
   const initialRoute = parseRouteFromLocation();
   const [currentPage, setCurrentPage] = useState(() => {
@@ -277,7 +276,6 @@ function AppContent() {
     <div className="min-h-screen bg-base-100 text-base-content flex flex-col font-sans">
       {/* Auth Modal toàn cục sẵn sàng chặn và xử lý mọi hành động cần xác thực */}
       <AuthModal />
-      <OAuthModal isOpen={oauthModalOpen} onClose={closeOAuthModal} provider={oauthProvider} />
 
       {!isAuthPage && <Navbar onNavigate={navigateTo} currentPage={currentPage} />}
 

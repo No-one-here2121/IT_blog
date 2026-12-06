@@ -82,3 +82,16 @@ def test_courses_syllabus_and_progress(client: TestClient, db_session: Session, 
     assert updated_detail.status_code == 200
     assert updated_detail.json()["completed_lessons"] == 2
     assert updated_detail.json()["user_progress_percent"] == 100.0
+
+
+def test_default_courses_and_lessons_seeded(client: TestClient, db_session: Session, admin_user: User):
+    resp = client.get("/api/v1/courses")
+    assert resp.status_code == 200
+    courses = resp.json()
+    slugs = {c["slug"]: c for c in courses}
+    assert "full-stack" in slugs
+    assert len(slugs["full-stack"]["lessons"]) >= 6
+    assert "python-dsa-zero-to-hero" in slugs
+    assert len(slugs["python-dsa-zero-to-hero"]["lessons"]) >= 4
+    assert "sql-postgresql-thuc-chien" in slugs
+    assert len(slugs["sql-postgresql-thuc-chien"]["lessons"]) >= 4

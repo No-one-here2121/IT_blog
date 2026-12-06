@@ -28,7 +28,8 @@ router = APIRouter(prefix="/courses", tags=["Learning Hub & Courses"])
 
 
 def ensure_default_courses_seeded(db: Session):
-    existing_titles = {c.title.strip().lower() for c in db.query(Course.title).all()}
+    existing_courses = {c.slug: c for c in db.query(Course).all()}
+    existing_titles = {c.title.strip().lower(): c for c in existing_courses.values()}
     admin_user = db.query(User).filter(User.is_superuser == True).first()
     if not admin_user:
         admin_user = db.query(User).first()
@@ -39,7 +40,7 @@ def ensure_default_courses_seeded(db: Session):
         {
             "title": "Full stack",
             "slug": "full-stack",
-            "description": "giúp học sinh hình dung It cơ bản",
+            "description": "Lộ trình từ con số 0 giúp bạn làm chủ HTML5, CSS3, JavaScript ES6+, React, Node.js/Express và PostgreSQL để tự tay xây dựng ứng dụng Web Full-Stack hoàn chỉnh.",
             "level": "beginner",
             "category_name": "Fullstack",
             "cover_image": "https://th.bing.com/th/id/OIP.rM8t0CGxBDN6eaJGgJyJwAHaEc?w=262&h=180&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3",
@@ -48,14 +49,44 @@ def ensure_default_courses_seeded(db: Session):
                     "title": "HTML",
                     "duration_minutes": 25,
                     "video_url": "https://www.youtube.com/watch?v=S0SAw6FZeCU",
-                    "content": "Tổng quan kiến thức HTML, cấu trúc cây DOM và nền tảng xây dựng giao diện website cơ bản."
+                    "content": "HTML5 là nền tảng cốt lõi của mọi ứng dụng Web. Bài học hướng dẫn sử dụng thẻ ngữ nghĩa (Semantic HTML), xây dựng cấu trúc chuẩn SEO, Accessibility và hiểu cách trình duyệt dựng cây DOM."
+                },
+                {
+                    "title": "Bài 2: CSS3, Flexbox & Grid Layout hiện đại",
+                    "duration_minutes": 35,
+                    "video_url": "https://www.youtube.com/watch?v=JJSoEo8JSnc",
+                    "content": "Làm chủ Box Model, Flexbox cho bố cục 1 chiều và CSS Grid cho lưới 2 chiều responsive. Kết hợp CSS Variables và Media Queries để giao diện thích ứng mượt mà trên mọi màn hình."
+                },
+                {
+                    "title": "Bài 3: JavaScript ES6+, DOM & Async/Await",
+                    "duration_minutes": 45,
+                    "video_url": "https://www.youtube.com/watch?v=W6NZfCO5SIk",
+                    "content": "Thành thạo cú pháp ES6+ (Destructuring, Spread, Arrow Function), thao tác DOM, Event Delegation và xử lý bất đồng bộ với Promise, async/await cùng fetch API."
+                },
+                {
+                    "title": "Bài 4: React Cơ bản: Component, Props & Hooks",
+                    "duration_minutes": 40,
+                    "video_url": "https://www.youtube.com/watch?v=SqcY0GlETPk",
+                    "content": "Tư duy Component-based, JSX, truyền dữ liệu qua Props và quản lý trạng thái vòng đời bằng useState, useEffect kèm cleanup function tránh rò rỉ bộ nhớ."
+                },
+                {
+                    "title": "Bài 5: Backend REST API với Node.js & Express",
+                    "duration_minutes": 40,
+                    "video_url": "https://www.youtube.com/watch?v=Oe421EPjeBE",
+                    "content": "Thiết kế RESTful API chuẩn HTTP Methods và Status Codes, xây dựng Middleware xác thực, validate dữ liệu đầu vào và xử lý lỗi tập trung trong Express."
+                },
+                {
+                    "title": "Bài 6: Kết nối PostgreSQL & Triển khai Fullstack App",
+                    "duration_minutes": 35,
+                    "video_url": "https://www.youtube.com/watch?v=qw--VYLpxG4",
+                    "content": "Kết nối Backend với PostgreSQL qua Connection Pool, chống SQL Injection bằng Parameterized Queries, cấu hình CORS và biến môi trường để đưa ứng dụng lên Production."
                 }
             ]
         },
         {
             "title": "Khóa học FastAPI & Microservices Masterclass 2026",
             "slug": "fastapi-microservices-masterclass",
-            "description": "Xây dựng hệ thống RESTful API chuẩn Enterprise, tích hợp xác thực JWT, Redis Caching, PostgreSQL ORM SQLAlchemy 2.0 và Docker.",
+            "description": "Xây dựng hệ thống RESTful API chuẩn Enterprise, tích hợp xác thực JWT, Redis Caching, PostgreSQL ORM SQLAlchemy 2.0, Pytest và Docker.",
             "level": "intermediate",
             "category_name": "Backend",
             "cover_image": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&q=80",
@@ -77,13 +108,25 @@ def ensure_default_courses_seeded(db: Session):
                     "duration_minutes": 30,
                     "video_url": "https://www.youtube.com/watch?v=0rsXZXb3vEQ",
                     "content": "Caching giúp giảm tải tới 90% truy vấn trực tiếp vào Database. Khi kết hợp với Sliding Window Rate Limiting, hệ thống sẽ được bảo vệ tuyệt đối trước các đợt tấn công DoS hoặc spam API."
+                },
+                {
+                    "title": "Bài 4: Xác thực JWT, OAuth2 & Phân quyền RBAC nâng cao",
+                    "duration_minutes": 40,
+                    "video_url": "https://www.youtube.com/watch?v=0A_GcXBC-3Q",
+                    "content": "Triển khai luồng Access Token ngắn hạn kết hợp Refresh Token, băm mật khẩu an toàn với bcrypt và thiết kế dependency phân quyền RBAC tái sử dụng cho mọi router."
+                },
+                {
+                    "title": "Bài 5: Viết Unit Test & Integration Test với Pytest + Docker",
+                    "duration_minutes": 35,
+                    "video_url": "https://www.youtube.com/watch?v=0rsXZXb3vEQ",
+                    "content": "Cấu hình Pytest cùng FastAPI TestClient và transaction rollback độc lập cho từng test case, kiểm thử đầy đủ Happy Path, Validation (422) và Permission Denied (403)."
                 }
             ]
         },
         {
             "title": "Khóa học Lập trình React 19 & Next.js Thực chiến",
             "slug": "react-19-nextjs-thuc-chien",
-            "description": "Làm chủ Server Actions, Server Components, Zustand state management và Tailwind CSS để xây dựng web application hiệu năng cao.",
+            "description": "Làm chủ Server Actions, Server Components, Zustand state management, TanStack Query và Tailwind CSS để xây dựng web application hiệu năng cao.",
             "level": "beginner",
             "category_name": "Frontend",
             "cover_image": "https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=800&q=80",
@@ -99,13 +142,31 @@ def ensure_default_courses_seeded(db: Session):
                     "duration_minutes": 40,
                     "video_url": "https://www.youtube.com/watch?v=SqcY0GlETPk",
                     "content": "Hướng dẫn tối ưu re-render với useMemo, useCallback, kết hợp Tailwind CSS xây dựng giao diện chuẩn responsive trên mọi thiết bị."
+                },
+                {
+                    "title": "Bài 3: Next.js App Router, Server Components & Server Actions",
+                    "duration_minutes": 45,
+                    "video_url": "https://www.youtube.com/watch?v=wm5gMKuwSYk",
+                    "content": "Làm chủ App Router, phân biệt SSR/SSG/ISR/Streaming với Suspense và sử dụng Server Actions ('use server') để cập nhật dữ liệu an toàn."
+                },
+                {
+                    "title": "Bài 4: Quản lý State toàn cục với Zustand & TanStack Query",
+                    "duration_minutes": 35,
+                    "video_url": "https://www.youtube.com/watch?v=SqcY0GlETPk",
+                    "content": "Tách biệt Client UI State (Zustand + persist) và Server Cache State (TanStack Query), áp dụng Optimistic Updates mang lại trải nghiệm phản hồi tức thì."
+                },
+                {
+                    "title": "Bài 5: Tối ưu SEO, Core Web Vitals & Deploy lên Vercel",
+                    "duration_minutes": 30,
+                    "video_url": "https://www.youtube.com/watch?v=wm5gMKuwSYk",
+                    "content": "Đo lường và tối ưu các chỉ số LCP, INP, CLS, thực hiện Code Splitting với dynamic import và triển khai tự động lên Vercel."
                 }
             ]
         },
         {
             "title": "Khóa học DevOps Thực chiến: Docker, Kubernetes & CI/CD",
             "slug": "devops-docker-k8s-cicd",
-            "description": "Tự động hóa triển khai sản phẩm lên Kubernetes Cluster, quản lý bí mật bảo mật và xây dựng pipeline kiểm thử tự động với GitHub Actions.",
+            "description": "Tự động hóa triển khai sản phẩm lên Kubernetes Cluster, quản lý bí mật bảo mật, giám sát Prometheus/Grafana và xây dựng pipeline CI/CD với GitHub Actions.",
             "level": "advanced",
             "category_name": "DevOps",
             "cover_image": "https://images.unsplash.com/photo-1667372393119-3d4c48d07fc9?w=800&q=80",
@@ -121,13 +182,94 @@ def ensure_default_courses_seeded(db: Session):
                     "duration_minutes": 45,
                     "video_url": "https://www.youtube.com/watch?v=DUZEw07g0Gs",
                     "content": "Triển khai K8s Deployment với RollingUpdate strategy không gián đoạn dịch vụ (Zero-downtime), cấu hình Horizontal Pod Autoscaler."
+                },
+                {
+                    "title": "Bài 3: Xây dựng CI/CD Pipeline tự động với GitHub Actions",
+                    "duration_minutes": 35,
+                    "video_url": "https://www.youtube.com/watch?v=R8_veQiYBjI",
+                    "content": "Thiết kế workflow tự động chạy Lint, Pytest, Vite Build và đóng gói Docker image mỗi khi có Pull Request hoặc push lên nhánh chính."
+                },
+                {
+                    "title": "Bài 4: Giám sát Production với Prometheus & Grafana",
+                    "duration_minutes": 40,
+                    "video_url": "https://www.youtube.com/watch?v=h4Sl21AKiDg",
+                    "content": "Thu thập metrics RPS, độ trễ P95/P99 và tỷ lệ lỗi 5xx bằng Prometheus, trực quan hóa dashboard trên Grafana và cấu hình cảnh báo sự cố."
+                }
+            ]
+        },
+        {
+            "title": "Lập trình Python & Cấu trúc dữ liệu từ Zero đến Hero",
+            "slug": "python-dsa-zero-to-hero",
+            "description": "Nắm vững Python hiện đại (3.11+), lập trình hướng đối tượng, cấu trúc dữ liệu (HashMap, Tree, Graph) và tư duy giải thuật chinh phục phỏng vấn Big Tech.",
+            "level": "beginner",
+            "category_name": "Backend",
+            "cover_image": "https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=800&q=80",
+            "lessons": [
+                {
+                    "title": "Bài 1: Python Core: Kiểu dữ liệu, Comprehension & Generator",
+                    "duration_minutes": 30,
+                    "video_url": "https://www.youtube.com/watch?v=_uQrJ0TkZlc",
+                    "content": "Hiểu rõ độ phức tạp Big-O của List, Tuple, Set, Dict, viết code Pythonic với Comprehension và xử lý file lớn tiết kiệm RAM bằng Generator."
+                },
+                {
+                    "title": "Bài 2: OOP & Design Patterns thực chiến trong Python",
+                    "duration_minutes": 35,
+                    "video_url": "https://www.youtube.com/watch?v=Ej_02ICOIgs",
+                    "content": "Thiết kế Class, Protocol, Type Hints và áp dụng các Design Patterns phổ biến như Strategy, Factory và Repository Pattern."
+                },
+                {
+                    "title": "Bài 3: Cấu trúc dữ liệu: Array, HashMap, Stack, Queue & Tree",
+                    "duration_minutes": 45,
+                    "video_url": "https://www.youtube.com/watch?v=pkYVSkZ2MgU",
+                    "content": "Cài đặt Stack, Queue (deque), HashMap và thành thạo duyệt cây nhị phân theo chiều sâu (DFS) và chiều rộng (BFS)."
+                },
+                {
+                    "title": "Bài 4: Thuật toán Sắp xếp, Tìm kiếm & Quy hoạch động",
+                    "duration_minutes": 50,
+                    "video_url": "https://www.youtube.com/watch?v=oBt53YbR9Kk",
+                    "content": "Nắm vững Binary Search, Merge Sort, Quick Sort và phương pháp giải bài toán Quy hoạch động (Dynamic Programming) từ Memoization đến Tabulation."
+                }
+            ]
+        },
+        {
+            "title": "SQL & Thiết kế Cơ sở dữ liệu PostgreSQL Thực chiến",
+            "slug": "sql-postgresql-thuc-chien",
+            "description": "Thiết kế schema chuẩn 3NF, viết truy vấn phức tạp với CTE & Window Functions, tối ưu Index B-Tree/GIN bằng EXPLAIN ANALYZE và xử lý Transaction an toàn.",
+            "level": "intermediate",
+            "category_name": "Database",
+            "cover_image": "https://images.unsplash.com/photo-1544383835-bda2bc66a55d?w=800&q=80",
+            "lessons": [
+                {
+                    "title": "Bài 1: Chuẩn hóa dữ liệu (1NF - 3NF) & Thiết kế Schema ERD",
+                    "duration_minutes": 30,
+                    "video_url": "https://www.youtube.com/watch?v=qw--VYLpxG4",
+                    "content": "Chuyển đổi bài toán nghiệp vụ thành lược đồ ERD chuẩn 3NF, thiết lập Foreign Key, Unique Constraint và chọn đúng kiểu dữ liệu PostgreSQL."
+                },
+                {
+                    "title": "Bài 2: Truy vấn nâng cao: JOIN, CTE & Window Functions",
+                    "duration_minutes": 40,
+                    "video_url": "https://www.youtube.com/watch?v=qw--VYLpxG4",
+                    "content": "Thành thạo INNER/LEFT JOIN, tổ chức truy vấn sạch với CTE (WITH ... AS) và phân tích xếp hạng dữ liệu bằng Window Functions."
+                },
+                {
+                    "title": "Bài 3: Tối ưu hiệu năng với Index (B-Tree, GIN) & EXPLAIN ANALYZE",
+                    "duration_minutes": 45,
+                    "video_url": "https://www.youtube.com/watch?v=qw--VYLpxG4",
+                    "content": "Đọc hiểu Query Execution Plan, phân biệt Seq Scan vs Index Scan và tạo Composite/Partial/GIN Index chuẩn xác trên PostgreSQL."
+                },
+                {
+                    "title": "Bài 4: Transaction, Isolation Levels & Xử lý Deadlock",
+                    "duration_minutes": 35,
+                    "video_url": "https://www.youtube.com/watch?v=qw--VYLpxG4",
+                    "content": "Hiểu rõ ACID, các mức cô lập Transaction, chống Race Condition với SELECT ... FOR UPDATE và phòng tránh Deadlock."
                 }
             ]
         }
     ]
 
     for d in defaults:
-        if d["title"].strip().lower() not in existing_titles:
+        course = existing_courses.get(d["slug"]) or existing_titles.get(d["title"].strip().lower())
+        if not course:
             cat = db.query(Category).filter(Category.name.ilike(d["category_name"])).first()
             if not cat:
                 cat = Category(name=d["category_name"], slug=slugify(d["category_name"]) or "chuyen-muc")
@@ -147,17 +289,22 @@ def ensure_default_courses_seeded(db: Session):
             db.add(course)
             db.flush()
 
-            for idx, l in enumerate(d["lessons"]):
-                lesson = CourseLesson(
-                    course_id=course.id,
-                    title=l["title"],
-                    slug=f"{course.slug}-bai-{idx+1}",
-                    content=l["content"],
-                    video_url=l["video_url"],
-                    duration_minutes=l["duration_minutes"],
-                    order_index=idx
-                )
-                db.add(lesson)
+        existing_lesson_slugs = {l.slug for l in course.lessons}
+        existing_lesson_titles = {l.title.strip().lower() for l in course.lessons}
+        for idx, l in enumerate(d["lessons"]):
+            lesson_slug = f"{course.slug}-bai-{idx+1}"
+            if lesson_slug in existing_lesson_slugs or l["title"].strip().lower() in existing_lesson_titles:
+                continue
+            lesson = CourseLesson(
+                course_id=course.id,
+                title=l["title"],
+                slug=lesson_slug,
+                content=l["content"],
+                video_url=l["video_url"],
+                duration_minutes=l["duration_minutes"],
+                order_index=idx
+            )
+            db.add(lesson)
 
     db.commit()
 

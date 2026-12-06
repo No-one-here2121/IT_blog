@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Key, Sparkles, CheckCircle2, AlertCircle, ExternalLink, X, RefreshCw, ShieldCheck } from "lucide-react";
 import { api } from "../services/api";
@@ -24,16 +24,28 @@ export default function ApiKeyModal({ isOpen, onClose }) {
   };
 
   useEffect(() => {
-    if (isOpen) {
-      fetchKeys();
-      setTestResult(null);
+    if (!isOpen) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api.ai.getKeys();
+        if (!cancelled) {
+          setTestResult(null);
+          if (data) setPoolStatus(data);
+        }
+      } catch {
+        // Backend có thể chưa phản hồi
+      }
+    })();
 
-      const handleKeyDown = (e) => {
-        if (e.key === "Escape") onClose();
-      };
-      window.addEventListener("keydown", handleKeyDown);
-      return () => window.removeEventListener("keydown", handleKeyDown);
-    }
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen || typeof document === "undefined") return null;

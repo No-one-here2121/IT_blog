@@ -1,397 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import api from "../services/api";
+import { INITIAL_COURSES, getLessonContent } from "../data/coursesData";
 
-const INITIAL_COURSES = [
-  {
-    id: 1,
-    title: "Full stack",
-    slug: "full-stack",
-    description: "giúp học sinh hình dung It cơ bản",
-    level: "beginner",
-    cover_image: "https://th.bing.com/th/id/OIP.rM8t0CGxBDN6eaJGgJyJwAHaEc?w=262&h=180&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3",
-    instructor_name: "Quản Trị Viên IT Blog",
-    category_name: "Fullstack",
-    total_lessons: 1,
-    enrolled_students: 1,
-    is_enrolled: false,
-    user_progress_percent: 0,
-    lessons: [
-      { id: 1, title: "HTML", duration_minutes: 25, video_url: "https://www.youtube.com/watch?v=S0SAw6FZeCU", is_completed: false }
-    ]
-  },
-  {
-    id: 2,
-    title: "Khóa học FastAPI & Microservices Masterclass 2026",
-    slug: "fastapi-microservices-masterclass",
-    description: "Xây dựng hệ thống RESTful API chuẩn Enterprise, tích hợp xác thực JWT, Redis Caching, PostgreSQL ORM SQLAlchemy 2.0 và Docker.",
-    level: "intermediate",
-    cover_image: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&q=80",
-    instructor_name: "Nguyễn Văn Tuấn (Tech Lead)",
-    category_name: "Backend",
-    total_lessons: 3,
-    enrolled_students: 1,
-    is_enrolled: false,
-    user_progress_percent: 0,
-    lessons: [
-      { id: 2, title: "Bài 1: Kiến trúc Dependency Injection & Lifespan trong FastAPI", duration_minutes: 25, is_completed: false },
-      { id: 3, title: "Bài 2: Tối ưu kết nối Async SQLAlchemy 2.0 & Connection Pooling", duration_minutes: 35, is_completed: false },
-      { id: 4, title: "Bài 3: Triển khai Caching với Redis và Rate Limiter", duration_minutes: 30, is_completed: false }
-    ]
-  },
-  {
-    id: 3,
-    title: "Khóa học Lập trình React 19 & Next.js Thực chiến",
-    slug: "react-19-nextjs-thuc-chien",
-    description: "Làm chủ Server Actions, Server Components, Zustand state management và Tailwind CSS để xây dựng web application hiệu năng cao.",
-    level: "beginner",
-    cover_image: "https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=800&q=80",
-    instructor_name: "Trần Mai Anh (Senior Frontend)",
-    category_name: "Frontend",
-    total_lessons: 2,
-    enrolled_students: 0,
-    is_enrolled: false,
-    user_progress_percent: 0,
-    lessons: [
-      { id: 5, title: "Bài 1: Nền tảng React 19, Hooks và State Management", duration_minutes: 30, is_completed: false },
-      { id: 6, title: "Bài 2: Tối ưu render, memoization và Responsive Tailwind", duration_minutes: 40, is_completed: false }
-    ]
-  },
-  {
-    id: 4,
-    title: "Khóa học DevOps Thực chiến: Docker, Kubernetes & CI/CD",
-    slug: "devops-docker-k8s-cicd",
-    description: "Tự động hóa triển khai sản phẩm lên Kubernetes Cluster, quản lý bí mật bảo mật và xây dựng pipeline kiểm thử tự động với GitHub Actions.",
-    level: "advanced",
-    cover_image: "https://images.unsplash.com/photo-1667372393119-3d4c48d07fc9?w=800&q=80",
-    instructor_name: "Lê Hoàng Long (DevOps Architect)",
-    category_name: "DevOps",
-    total_lessons: 2,
-    enrolled_students: 1,
-    is_enrolled: false,
-    user_progress_percent: 0,
-    lessons: [
-      { id: 7, title: "Bài 1: Docker Multi-Stage Build tối ưu hoá dung lượng", duration_minutes: 25, video_url: "https://www.youtube.com/watch?v=hBYkWQvPVkY", is_completed: false },
-      { id: 8, title: "Bài 2: Thiết lập K8s Deployment, Service và HPA", duration_minutes: 45, video_url: "https://www.youtube.com/watch?v=DUZEw07g0Gs", is_completed: false }
-    ]
-  }
-];
-
-const LESSON_DETAILS = {
-  11: {
-    video_url: "https://www.youtube.com/embed/0rsXZXb3vEQ",
-    objectives: [
-      "Hiểu rõ kiến trúc Dependency Injection (DI) trong FastAPI qua hàm Depends().",
-      "Sử dụng Lifespan context manager (asynccontextmanager) thay thế cho startup/shutdown events cũ.",
-      "Tối ưu quản trị tài nguyên kết nối Database và Redis theo vòng đời ứng dụng."
-    ],
-    content: "FastAPI cung cấp hệ thống Dependency Injection cực kỳ mạnh mẽ và dễ mở rộng. Thay vì sử dụng các sự kiện @app.on_event('startup') đã bị deprecate, FastAPI khuyến nghị dùng Lifespan context manager để khởi tạo connection pools trước khi nhận request và giải phóng an toàn khi ứng dụng shutdown.",
-    code: `# main.py - Quản trị Lifespan và Dependency Injection trong FastAPI
-from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends
-import redis.asyncio as aioredis
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Khởi tạo Redis Pool khi ứng dụng khởi động
-    app.state.redis = await aioredis.from_url("redis://localhost:6379", decode_responses=True)
-    yield
-    # Dọn dẹp tài nguyên khi ứng dụng tắt
-    await app.state.redis.close()
-
-app = FastAPI(lifespan=lifespan)
-
-async def get_redis():
-    return app.state.redis
-
-@app.get("/api/v1/ping")
-async def ping(r = Depends(get_redis)):
-    await r.set("last_ping", "ok", ex=60)
-    return {"status": "healthy", "redis": await r.get("last_ping")}`,
-    challenge: "Hãy cài đặt thêm một dependency get_current_user để kiểm tra token JWT từ Header Authorization và gắn thông tin user vào request state.",
-    tips: "Luôn dùng yield trong dependencies khi cần dọn dẹp tài nguyên (ví dụ đóng session SQLAlchemy: yield db sau đó db.close())."
-  },
-  12: {
-    video_url: "https://www.youtube.com/embed/0rsXZXb3vEQ",
-    objectives: [
-      "Cấu hình AsyncSession và create_async_engine trong SQLAlchemy 2.0.",
-      "Thiết lập Connection Pooling (pool_size, max_overflow, pool_recycle).",
-      "Tránh các lỗi N+1 query phổ biến bằng selectinload và joinedload."
-    ],
-    content: "SQLAlchemy 2.0 chuyển hẳn sang phong cách Async native với async_sessionmaker. Việc tối ưu kích thước pool_size và pool_recycle giúp hệ thống tránh tình trạng nghẽn connection khi hàng nghìn request đổ về đồng thời.",
-    code: `# database.py - Cấu hình Async SQLAlchemy 2.0 Connection Pool
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
-
-DATABASE_URL = "postgresql+asyncpg://postgres:secret@localhost:5432/itblog_db"
-
-engine = create_async_engine(
-    DATABASE_URL,
-    echo=False,
-    pool_size=20,
-    max_overflow=10,
-    pool_recycle=1800,
-    pool_pre_ping=True
-)
-
-AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)`,
-    challenge: "Viết hàm context manager get_async_db() để tự động rollback khi gặp Exception trong transaction.",
-    tips: "Đặt pool_pre_ping=True để ngăn ngừa các lỗi OperationalError do PostgreSQL tự ngắt idle connection từ phía firewall."
-  },
-  13: {
-    video_url: "https://www.youtube.com/embed/0rsXZXb3vEQ",
-    objectives: [
-      "Hiểu kiến trúc Cache-Aside Pattern với Redis Cluster.",
-      "Triển khai middleware Rate Limiter giới hạn 100 requests/phút cho từng IP.",
-      "Chiến lược Invalidation Cache khi dữ liệu thay đổi để tránh Dirty Reads."
-    ],
-    content: "Caching giúp giảm tải tới 90% truy vấn trực tiếp vào Database. Khi kết hợp với Sliding Window Rate Limiting, hệ thống sẽ được bảo vệ tuyệt đối trước các đợt tấn công DoS hoặc spam API.",
-    code: `# cache_service.py - Cache-Aside Pattern với Redis
-import json
-
-async def get_cached_or_fetch(redis_client, key: str, fetch_func, ttl_seconds: int = 300):
-    cached = await redis_client.get(key)
-    if cached:
-        return json.loads(cached)
-    data = await fetch_func()
-    await redis_client.set(key, json.dumps(data), ex=ttl_seconds)
-    return data`,
-    challenge: "Xây dựng thuật toán Token Bucket bằng Redis Lua script để kiểm soát rate limit với độ trễ dưới 1ms.",
-    tips: "Luôn đặt thời gian hết hạn (TTL) và thêm jitter (ngẫu nhiên +- vài giây) để tránh hiện tượng Cache Stampede."
-  },
-  21: {
-    video_url: "https://www.youtube.com/embed/SqcY0GlETPk",
-    objectives: [
-      "Làm quen với các tính năng mới trong React 19: Action Hooks, useActionState, useOptimistic.",
-      "Hiểu rõ sự khác biệt giữa Client Components và React Server Components (RSC).",
-      "Quản lý Global State hiệu quả với Zustand thay thế cho Redux cồng kềnh."
-    ],
-    content: "React 19 mang đến cuộc cách mạng lớn về xử lý Form và State không đồng bộ. Với useActionState và useOptimistic, bạn có thể cập nhật giao diện người dùng ngay lập tức trước khi server phản hồi, mang lại trải nghiệm mượt mà tuyệt đối.",
-    code: `// LikeButton.jsx - Ứng dụng useOptimistic trong React 19
-import { useOptimistic, useTransition } from "react";
-
-export function LikeButton({ initialLikes, postId, onLikeApi }) {
-  const [isPending, startTransition] = useTransition();
-  const [optimisticLikes, setOptimisticLikes] = useOptimistic(
-    initialLikes,
-    (current, delta) => current + delta
-  );
-
-  const handleLike = () => {
-    startTransition(async () => {
-      setOptimisticLikes(1); // Cập nhật UI tức thì
-      await onLikeApi(postId); // Gửi API ngầm
-    });
-  };
-
-  return (
-    <button 
-      onClick={handleLike} 
-      disabled={isPending}
-      className="btn btn-sm btn-primary rounded-xl gap-2 font-bold"
-    >
-      <span>❤️ Thích</span>
-      <span className="badge badge-sm">{optimisticLikes}</span>
-    </button>
-  );
-}`,
-    challenge: "Tạo một Zustand store để lưu trữ danh sách các bài viết đã đánh dấu yêu thích và đồng bộ tự động với localStorage.",
-    tips: "Không đặt các hook trạng thái phía Client (useState, useEffect) vào React Server Components; hãy phân tách rõ ràng ranh giới 'use client'."
-  },
-  22: {
-    video_url: "https://www.youtube.com/embed/SqcY0GlETPk",
-    objectives: [
-      "Phân tích re-render bằng React Developer Tools Profiler.",
-      "Ứng dụng useMemo và useCallback đúng nơi, tránh tối ưu hóa sớm (premature optimization).",
-      "Xây dựng giao diện responsive chuẩn mobile-first với DaisyUI và Tailwind CSS v4."
-    ],
-    content: "Một lỗi phổ biến của frontend developer là bọc useCallback vô tội vạ. Bài học này sẽ chỉ ra chính xác khi nào một component thực sự cần memoization, cách chia nhỏ component để tận dụng React 19 Compiler và thiết kế lưới responsive mượt mà.",
-    code: `// ExpensiveDataGrid.jsx - Tối ưu render với useMemo & Virtualization
-import { useMemo, useState } from "react";
-
-export function DataGrid({ rawItems }) {
-  const [filterQuery, setFilterQuery] = useState("");
-
-  const filteredData = useMemo(() => {
-    const q = filterQuery.toLowerCase().trim();
-    if (!q) return rawItems;
-    return rawItems.filter(item => item.title.toLowerCase().includes(q));
-  }, [rawItems, filterQuery]);
-
-  return (
-    <div className="space-y-4">
-      <input
-        type="text"
-        placeholder="Lọc dữ liệu..."
-        value={filterQuery}
-        onChange={(e) => setFilterQuery(e.target.value)}
-        className="input input-bordered rounded-xl w-full"
-      />
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredData.map(item => (
-          <div key={item.id} className="card bg-base-100 border border-base-300 p-4 rounded-2xl shadow-xs">
-            <h4 className="font-bold text-base-content">{item.title}</h4>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}`,
-    challenge: "Sử dụng React.memo kết hợp custom comparison function để ngăn chặn component bình luận bị render lại khi cha cập nhật.",
-    tips: "Trong Tailwind CSS, hãy luôn viết class cho màn hình nhỏ nhất trước (mobile), sau đó mới thêm các tiền tố sm:, md:, lg: để ghi đè."
-  },
-  31: {
-    video_url: "https://www.youtube.com/watch?v=hBYkWQvPVkY",
-    objectives: [
-      "Xây dựng Dockerfile chuẩn Multi-Stage Build giảm 80% kích thước image.",
-      "Chạy container dưới quyền Non-root user để tăng cường bảo mật container.",
-      "Tối ưu hóa Docker Layer Caching đẩy nhanh tốc độ build CI/CD."
-    ],
-    content: "Việc đưa toàn bộ môi trường biên dịch (build tools, SDK, dev dependencies) vào production container image là rủi ro bảo mật nghiêm trọng và làm phình to dung lượng. Multi-stage build tách biệt giai đoạn build và runtime, mang lại image chỉ vài chục megabyte.",
-    code: `# Dockerfile - Multi-stage Build tối ưu cho ứng dụng Python FastAPI
-FROM python:3.12-slim AS builder
-WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends gcc && rm -rf /var/lib/apt/lists/*
-COPY requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
-
-FROM python:3.12-slim AS runner
-WORKDIR /app
-RUN useradd -m -u 1001 appuser
-USER 1001
-COPY --from=builder /root/.local /home/appuser/.local
-COPY . .
-ENV PATH=/home/appuser/.local/bin:$PATH
-EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]`,
-    challenge: "Hãy viết lệnh Docker kiểm tra kích thước image trước và sau khi áp dụng Multi-stage build và phân tích các layer bằng tool Dive.",
-    tips: "Đặt các lệnh ít thay đổi (như COPY requirements.txt và pip install) lên trên để tận dụng tối đa Docker Layer Cache khi sửa mã nguồn code."
-  },
-  32: {
-    video_url: "https://www.youtube.com/watch?v=DUZEw07g0Gs",
-    objectives: [
-      "Khởi tạo K8s Deployment với RollingUpdate strategy không gián đoạn dịch vụ (Zero-downtime).",
-      "Cấu hình Service ClusterIP và Ingress Controller điều hướng traffic.",
-      "Thiết lập Horizontal Pod Autoscaler (HPA) tự động scale theo CPU và Memory."
-    ],
-    content: "Kubernetes là tiêu chuẩn thực tế để vận hành microservices quy mô lớn. Với RollingUpdate và cấu hình liveness/readiness probes chuẩn xác, ứng dụng của bạn sẽ được deploy phiên bản mới liên tục mà người dùng không hề gặp lỗi 502/504.",
-    code: `# deployment.yaml - K8s Deployment & Autoscaling
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: itblog-api-deployment
-spec:
-  replicas: 3
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
-  selector:
-    matchLabels:
-      app: itblog-api
-  template:
-    metadata:
-      labels:
-        app: itblog-api
-    spec:
-      containers:
-      - name: api
-        image: itblog-api:v2.0
-        ports:
-        - containerPort: 8000
-        resources:
-          limits:
-            cpu: "500m"
-            memory: "512Mi"
-          requests:
-            cpu: "100m"
-            memory: "128Mi"`,
-    challenge: "Thiết lập một HPA (HorizontalPodAutoscaler) tự động scale từ 3 pods lên tối đa 10 pods khi CPU vượt ngưỡng 75%.",
-    tips: "Luôn khai báo resources.requests và resources.limits; nếu không có requests, HPA sẽ không thể tính toán được tỷ lệ phần trăm CPU sử dụng."
-  },
-  1: {
-    video_url: "https://www.youtube.com/embed/S0SAw6FZeCU",
-    objectives: [
-      "Nắm vững các thẻ HTML ngữ nghĩa (semantic tags): header, nav, section, article, footer.",
-      "Xây dựng cấu trúc trang web chuẩn SEO và thân thiện với thiết bị di động.",
-      "Hiểu cách trình duyệt phân tích và render cây cấu trúc DOM (Document Object Model)."
-    ],
-    content: "HTML là nền tảng cốt lõi của mọi ứng dụng Web. Bài học này hướng dẫn bạn cách xây dựng cấu trúc website bài bản, chuẩn SEO, sử dụng thẻ ngữ nghĩa và kết hợp với CSS/JS hiện đại.",
-    code: `<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Khóa học Full stack - Bài 1</title>
-</head>
-<body>
-  <header>
-    <h1>Chào mừng đến với Khóa học Full stack</h1>
-  </header>
-  <main>
-    <article>
-      <h2>Khái niệm Web & Cấu trúc HTML</h2>
-      <p>HTML định nghĩa nội dung và cấu trúc ngữ nghĩa của trang web.</p>
-    </article>
-  </main>
-</body>
-</html>`,
-    challenge: "Hãy tự tạo một trang giới thiệu bản thân (Portfolio) đơn giản bằng các thẻ HTML ngữ nghĩa Semantic.",
-    tips: "Luôn khai báo thẻ meta viewport để website hiển thị responsive tốt trên các kích thước màn hình điện thoại di động."
-  }
-};
-
-// Ánh xạ ID bài học khớp chuẩn Database PostgreSQL
-LESSON_DETAILS[2] = LESSON_DETAILS[11];
-LESSON_DETAILS[3] = LESSON_DETAILS[12];
-LESSON_DETAILS[4] = LESSON_DETAILS[13];
-LESSON_DETAILS[5] = LESSON_DETAILS[21];
-LESSON_DETAILS[6] = LESSON_DETAILS[22];
-LESSON_DETAILS[7] = LESSON_DETAILS[31];
-LESSON_DETAILS[8] = LESSON_DETAILS[32];
-
-export const formatEmbedVideoUrl = (url) => {
-  if (!url || typeof url !== "string") return "";
-  const trimmed = url.trim();
-  const ytMatch = trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i);
-  if (ytMatch && ytMatch[1]) {
-    return `https://www.youtube.com/embed/${ytMatch[1]}`;
-  }
-  return trimmed;
-};
-
-const getLessonContent = (course, lesson) => {
-  const baseDetail = (lesson && LESSON_DETAILS[lesson.id]) ? { ...LESSON_DETAILS[lesson.id] } : null;
-  const rawVideo = lesson?.video_url || baseDetail?.video_url || "https://www.youtube.com/embed/SqcY0GlETPk";
-  const formattedVideo = formatEmbedVideoUrl(rawVideo);
-
-  if (baseDetail) {
-    return {
-      ...baseDetail,
-      video_url: formattedVideo,
-      content: lesson?.content || baseDetail.content,
-      description: lesson?.description || baseDetail.description
-    };
-  }
-
-  return {
-    video_url: formattedVideo,
-    objectives: [
-      `Nắm vững toàn bộ kiến thức trọng tâm của bài: ${lesson?.title || "Bài học"}.`,
-      "Thực hành áp dụng các kỹ thuật chuyên sâu vào dự án phần mềm thực tế.",
-      "Hiểu rõ các lỗi thường gặp và cách phòng tránh tối ưu khi đưa lên Production."
-    ],
-    content: lesson?.content || lesson?.description || `Chào mừng bạn đến với bài học "${lesson?.title || "Bài học"}" thuộc khóa học "${course?.title || "Khóa học"}". Trong bài học này, bạn sẽ được hướng dẫn chi tiết từng bước từ lý thuyết nền tảng đến thực hành thực tế. Hãy theo dõi kỹ nội dung và hoàn thành bài học để tích lũy tiến độ khóa học.`,
-    code: `// ${lesson?.title || "Bài học"} - Mã nguồn minh họa thực chiến
-export function executeLessonWorkflow() {
-  console.log("Khởi động mô-đun bài học: ${lesson?.title || "Lesson"}");
-  return { status: "success", lessonId: "${lesson?.id || 1}", timestamp: new Date().toISOString() };
-}`,
-    challenge: `Thực hiện viết mã nguồn áp dụng các khái niệm vừa học trong bài "${lesson?.title || "Bài học"}" và kiểm thử kết quả trên môi trường cục bộ.`,
-    tips: "Nên thực hành viết lại code bằng tay thay vì sao chép để ghi nhớ cú pháp và quy trình xử lý lỗi sâu hơn."
-  };
-};
+const createTempId = () => Date.now();
 
 const ENROLLED_COURSES_KEY = "it_blog_enrolled_courses";
 const COMPLETED_LESSONS_KEY = "it_blog_completed_lessons";
@@ -496,8 +109,6 @@ export default function CoursesPage({ onNavigate, params }) {
   // Lesson Learning Studio Modal State
   const [studyingLesson, setStudyingLesson] = useState(null);
   const [copiedCode, setCopiedCode] = useState(false);
-  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
-  const [lessonPlaybackSpeed, setLessonPlaybackSpeed] = useState("1.0x");
 
   // Search & Filter States
   const [searchTerm, setSearchTerm] = useState("");
@@ -824,7 +435,7 @@ export default function CoursesPage({ onNavigate, params }) {
     );
   };
 
-  const fetchAllCourses = () => {
+  const fetchAllCourses = useCallback(() => {
     api.courses.list()
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
@@ -834,11 +445,11 @@ export default function CoursesPage({ onNavigate, params }) {
       .catch((err) => {
         console.warn("Failed to fetch courses from backend:", err);
       });
-  };
+  }, [currentUser?.id]);
 
   useEffect(() => {
     fetchAllCourses();
-  }, [currentUser?.id]);
+  }, [fetchAllCourses]);
 
   const handleCreateCourse = async (e) => {
     e.preventDefault();
@@ -894,28 +505,31 @@ export default function CoursesPage({ onNavigate, params }) {
             is_enrolled: true,
             user_progress_percent: 0
           }
-        : {
-            id: Date.now(),
-            slug: newTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-            title: newTitle.trim(),
-            description: newDesc.trim(),
-            level: newLevel,
-            category_name: newCategoryName,
-            cover_image: newCoverImage.trim() || "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80",
-            instructor_name: currentUser?.name || "Giảng viên IT Blog",
-            total_lessons: newLessons.length,
-            enrolled_students: 1,
-            is_enrolled: true,
-            user_progress_percent: 0,
-            lessons: newLessons.map((l, idx) => ({
-              id: Date.now() + idx + 1,
-              title: l.title.trim(),
-              duration_minutes: parseInt(l.duration_minutes, 10) || 20,
-              video_url: l.video_url?.trim() || null,
-              content: l.content?.trim() || "",
-              is_completed: false
-            }))
-          };
+        : (() => {
+            const tempId = createTempId();
+            return {
+              id: tempId,
+              slug: newTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+              title: newTitle.trim(),
+              description: newDesc.trim(),
+              level: newLevel,
+              category_name: newCategoryName,
+              cover_image: newCoverImage.trim() || "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80",
+              instructor_name: currentUser?.name || "Giảng viên IT Blog",
+              total_lessons: newLessons.length,
+              enrolled_students: 1,
+              is_enrolled: true,
+              user_progress_percent: 0,
+              lessons: newLessons.map((l, idx) => ({
+                id: tempId + idx + 1,
+                title: l.title.trim(),
+                duration_minutes: parseInt(l.duration_minutes, 10) || 20,
+                video_url: l.video_url?.trim() || null,
+                content: l.content?.trim() || "",
+                is_completed: false
+              }))
+            };
+          })();
 
       setCourses((prev) => [formatted, ...prev]);
       addToast(`Đã tạo khóa học mới "${newTitle}" kèm ${newLessons.length} bài giảng video thành công! 🎓`, "success");
@@ -1096,7 +710,6 @@ export default function CoursesPage({ onNavigate, params }) {
         course: { ...currentCourse, is_enrolled: true },
         lesson: freshLesson
       });
-      setIsPlayingVideo(false);
     }, "Vui lòng đăng nhập để bắt đầu học bài học này!");
   };
 
@@ -1216,11 +829,6 @@ export default function CoursesPage({ onNavigate, params }) {
       course: currentCourse,
       lesson: freshLesson
     });
-    setIsPlayingVideo(false);
-  };
-
-  const handleToggleLesson = (courseId, lessonId) => {
-    handleCompleteStudyingLesson(courseId, lessonId);
   };
 
   return (

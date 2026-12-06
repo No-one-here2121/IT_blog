@@ -8,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 
 from app.core.database import get_db
 from app.models.base import Base
@@ -88,4 +89,31 @@ def test_user(db_session: Session):
 def test_user_token(test_user) -> str:
     from app.core.security import create_access_token
     return create_access_token(subject=test_user.id)
+
+
+@pytest.fixture
+def admin_user(db_session: Session):
+    from app.models.user import User
+    from app.core.security import get_password_hash
+    user = db_session.query(User).filter(User.username == "test_admin_fixture").first()
+    if not user:
+        user = User(
+            email="test_admin_fixture@example.com",
+            username="test_admin_fixture",
+            name="Test Admin Fixture",
+            hashed_password=get_password_hash("Password123!"),
+            is_active=True,
+            is_verified=True,
+            is_superuser=True
+        )
+        db_session.add(user)
+        db_session.commit()
+        db_session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def admin_token(admin_user) -> str:
+    from app.core.security import create_access_token
+    return create_access_token(subject=admin_user.id)
 

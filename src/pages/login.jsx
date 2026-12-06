@@ -5,7 +5,7 @@ import ThemeToggle from "../components/ThemeToggle";
 import { api } from "../services/api";
 
 export default function Login_page({ onNavigate }) {
-  const { currentUser, login, loginDemo, loginWithGoogle, loginWithGithub } = useAuth();
+  const { currentUser, login, loginDemo, loginWithGoogle } = useAuth();
   const { addToast } = useToast();
 
   const [identifier, setIdentifier] = useState("");
@@ -32,6 +32,37 @@ export default function Login_page({ onNavigate }) {
       if (onNavigate) onNavigate("home");
     }
   }, [currentUser, onNavigate, addToast]);
+
+  // Kiểm tra tham số xác thực email từ URL (?verified=1 hoặc ?verify_token=... hoặc ?verify_error=...)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const verified = params.get("verified");
+    const verifyToken = params.get("verify_token");
+    const verifyError = params.get("verify_error");
+
+    if (verified === "1") {
+      addToast("Xác thực tài khoản thành công! Bạn có thể đăng nhập ngay. 🎉", "success");
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (verifyError === "expired") {
+      addToast("Mã xác thực email đã hết hạn (quá 24 giờ). Vui lòng yêu cầu gửi lại liên kết mới.", "error");
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (verifyError === "invalid") {
+      addToast("Mã xác thực email không hợp lệ hoặc tài khoản đã được kích hoạt trước đó.", "warning");
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (verifyToken) {
+      // Tự động gọi API xác thực nếu người dùng truy cập link dạng /login?verify_token=...
+      api.auth.verifyEmail(verifyToken)
+        .then(() => {
+          addToast("Xác thực tài khoản thành công! Bạn có thể đăng nhập ngay. 🎉", "success");
+        })
+        .catch((err) => {
+          addToast(`Xác thực thất bại: ${err.message}`, "error");
+        })
+        .finally(() => {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        });
+    }
+  }, [addToast]);
 
   if (currentUser) {
     return (
@@ -111,10 +142,8 @@ export default function Login_page({ onNavigate }) {
     setIsProcessingReset(true);
     try {
       const res = await api.auth.forgotPassword(forgotEmail.trim());
-      addToast(res.message || "Đã tạo mã xác nhận khôi phục mật khẩu.", "info");
-      if (res?.reset_token) {
-        setResetToken(res.reset_token);
-      }
+      addToast(res.message || "Đã gửi mã OTP khôi phục mật khẩu vào email của bạn.", "info");
+      setResetToken("");
       setForgotStep(2);
     } catch (err) {
       addToast(`Lỗi: ${err.message}`, "error");
@@ -140,7 +169,7 @@ export default function Login_page({ onNavigate }) {
 
     setIsProcessingReset(true);
     try {
-      await api.auth.resetPassword(resetToken.trim(), newPassword);
+      await api.auth.resetPassword(resetToken.trim(), newPassword, forgotEmail ? forgotEmail.trim() : null);
       addToast("Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay. 🎉", "success");
       setPassword(newPassword);
       if (forgotEmail) setIdentifier(forgotEmail);
@@ -310,8 +339,8 @@ export default function Login_page({ onNavigate }) {
           </span>
         </div>
 
-        {/* 2 Nút Đăng nhập Mạng xã hội: Google & GitHub */}
-        <div className="grid grid-cols-2 gap-3">
+        {/* Google OAuth */}
+        <div className="grid grid-cols-1 gap-3">
           {/* Google - Chuyen huong truc tiep toi Google OAuth */}
           <button
             type="button"
@@ -328,18 +357,6 @@ export default function Login_page({ onNavigate }) {
             <span className="font-bold">Google</span>
           </button>
 
-          {/* Github - Chuyen huong truc tiep toi GitHub OAuth */}
-          <button
-            type="button"
-            onClick={loginWithGithub}
-            className="btn btn-sm btn-outline border-base-300 hover:bg-base-200 normal-case text-xs font-semibold gap-2 px-3 h-10 rounded-xl transition-all shadow-xs hover:border-primary/50"
-            title="Đăng nhập trực tiếp bằng tài khoản GitHub"
-          >
-            <svg className="w-4 h-4 text-base-content shrink-0" fill="currentColor" viewBox="0 0 24 24">
-              <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
-            </svg>
-            <span className="font-bold">GitHub</span>
-          </button>
         </div>
 
         {/* Lựa chọn Đăng nhập Demo theo từng vai trò cụ thể */}
@@ -435,7 +452,7 @@ export default function Login_page({ onNavigate }) {
             {forgotStep === 1 ? (
               <form onSubmit={handleSendResetEmail} className="space-y-4">
                 <p className="text-xs text-base-content/70">
-                  Nhập địa chỉ email đăng ký tài khoản của bạn. Hệ thống sẽ tạo mã xác nhận để bạn đặt lại mật khẩu mới.
+                  Nhập địa chỉ email đăng ký tài khoản của bạn. Hệ thống sẽ gửi một mã OTP gồm 6 chữ số (có hiệu lực trong 10 phút) vào hộp thư.
                 </p>
                 <div>
                   <label className="label font-bold text-xs text-base-content/80 pb-1">
@@ -457,32 +474,37 @@ export default function Login_page({ onNavigate }) {
                     onClick={() => setForgotStep(2)}
                     className="text-[11px] text-primary hover:underline font-semibold"
                   >
-                    Đã có mã xác nhận? Bấm vào đây
+                    Đã có mã OTP? Bấm vào đây
                   </button>
                   <button
                     type="submit"
                     disabled={isProcessingReset}
                     className="btn btn-sm btn-primary text-white font-bold text-xs rounded-xl"
                   >
-                    {isProcessingReset ? <span className="loading loading-spinner loading-xs"></span> : "Gửi mã xác nhận"}
+                    {isProcessingReset ? <span className="loading loading-spinner loading-xs"></span> : "Gửi mã OTP"}
                   </button>
                 </div>
               </form>
             ) : (
               <form onSubmit={handleResetPasswordSubmit} className="space-y-3">
-                <p className="text-xs text-base-content/70">
-                  Nhập mã Token xác nhận và mật khẩu mới để hoàn tất việc đổi mật khẩu.
-                </p>
+                <div className="bg-primary/5 border border-primary/20 rounded-xl p-3 text-xs text-base-content/80">
+                  <p className="font-semibold text-primary">⏱️ Mã OTP có hiệu lực trong 10 phút</p>
+                  <p className="text-[11px] mt-0.5 text-base-content/60">
+                    Vui lòng kiểm tra hộp thư đến (hoặc mục Thư rác/Spam) của email <strong>{forgotEmail}</strong>.
+                  </p>
+                </div>
+
                 <div>
                   <label className="label font-bold text-xs text-base-content/80 pb-1">
-                    Mã xác nhận (Reset Token):
+                    Mã OTP xác thực (6 chữ số):
                   </label>
                   <input
                     type="text"
                     value={resetToken}
                     onChange={(e) => setResetToken(e.target.value)}
-                    placeholder="Dán mã Token vào đây..."
-                    className="input input-bordered input-sm w-full font-mono text-xs focus:input-primary"
+                    placeholder="XXXXXX"
+                    maxLength={100}
+                    className="input input-bordered input-sm w-full font-mono text-center tracking-widest text-base font-bold focus:input-primary"
                     required
                   />
                 </div>

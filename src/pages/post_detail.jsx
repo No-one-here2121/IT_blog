@@ -9,18 +9,52 @@ import DeveloperAdCard from "../components/DeveloperAdCard";
 import { BrandIcon } from "../components/icons";
 import { Compass, HelpCircle, Share2, ArrowUp, Sparkles, Clock, Eye } from "../components/icons";
 
-const DEV_GIFS = [
-  { name: "Mind Blown 🤯", url: "https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif" },
-  { name: "LGTM / Approved 👍", url: "https://media.giphy.com/media/l41lI4bYmcsPJX9Go/giphy.gif" },
-  { name: "Hacking / Coding 💻", url: "https://media.giphy.com/media/unQ3IJU2RG7DO/giphy.gif" },
-  { name: "Bug in Production 🐛", url: "https://media.giphy.com/media/13HgwGsXF0aiGY/giphy.gif" },
-  { name: "It Works! 🎉", url: "https://media.giphy.com/media/artj92V8o75VPL7AeQ/giphy.gif" },
-  { name: "Coffee Break ☕", url: "https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.gif" },
-  { name: "This is Fine 🔥", url: "https://media.giphy.com/media/9M5jK4GXmD5o1irGrF/giphy.gif" },
-  { name: "Thank You / Respect 🙏", url: "https://media.giphy.com/media/osAcIGJnye079MRbiG/giphy.gif" },
-  { name: "Facepalm 🤦", url: "https://media.giphy.com/media/XsUtdIeJ0MWMo/giphy.gif" },
-  { name: "Dancing Dev 🕺", url: "https://media.giphy.com/media/blSTtZehjAZ8I/giphy.gif" },
-];
+function GifPicker({ isOpen, query, onQueryChange, gifs, loading, error, onClose, onSelect, compact = false }) {
+  if (!isOpen) return null;
+  const searchTerm = query.trim();
+  const visibleGifs = searchTerm.length === 1 ? [] : gifs;
+  return (
+    <div className="mt-2 p-3 bg-base-100 rounded-2xl border border-base-300 shadow-xl space-y-2 animate-fade-in z-20">
+      <div className="flex items-center justify-between pb-1 border-b border-base-200">
+        <span className="text-xs font-bold text-base-content">Tìm GIF trên GIPHY</span>
+        <button type="button" onClick={onClose} className="btn btn-xs btn-circle btn-ghost" aria-label="Đóng">
+          ✕
+        </button>
+      </div>
+      <input
+        value={query}
+        onChange={(event) => onQueryChange(event.target.value)}
+        placeholder="Nhập từ khóa, ví dụ: coding, thanks..."
+        className="input input-sm input-bordered w-full"
+        maxLength={100}
+      />
+      {loading && searchTerm.length !== 1 && <p className="text-xs text-base-content/60">Đang tìm GIF...</p>}
+      {error && searchTerm.length !== 1 && <p className="text-xs text-error">{error}</p>}
+      {!loading && !error && query.trim().length === 0 && gifs.length === 0 && (
+        <p className="text-xs text-base-content/60">Chưa có GIF phổ biến.</p>
+      )}
+      {searchTerm.length === 1 && (
+        <p className="text-xs text-base-content/60">Nhập ít nhất 2 ký tự để tìm GIF.</p>
+      )}
+      {!loading && !error && query.trim().length >= 2 && gifs.length === 0 && (
+        <p className="text-xs text-base-content/60">Không tìm thấy GIF phù hợp.</p>
+      )}
+      <div className={`grid grid-cols-2 sm:grid-cols-5 gap-2 ${compact ? "max-h-40" : "max-h-48"} overflow-y-auto p-1`}>
+        {visibleGifs.map((gif) => (
+          <button
+            type="button"
+            key={gif.id}
+            onClick={() => onSelect(gif.url)}
+            className="group relative rounded-lg overflow-hidden border border-base-300 hover:border-primary hover:scale-[1.02] transition-all bg-base-200"
+            title={gif.title}
+          >
+            <img src={gif.url} alt={gif.title} className={`w-full ${compact ? "h-16" : "h-20"} object-cover`} loading="lazy" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function PostDetailPage({ postId, params = {}, onNavigate, onEditPost }) {
   const { currentUser, requireAuth, toggleFollow, isAdmin, isModerator } = useAuth();
@@ -32,6 +66,10 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
   const [commentSearch, setCommentSearch] = useState("");
   const [commentImage, setCommentImage] = useState(null);
   const [showGifPicker, setShowGifPicker] = useState(false);
+  const [gifQuery, setGifQuery] = useState("");
+  const [gifResults, setGifResults] = useState([]);
+  const [gifLoading, setGifLoading] = useState(false);
+  const [gifError, setGifError] = useState("");
   const commentFileRef = useRef(null);
 
   const [replyImage, setReplyImage] = useState(null);
@@ -68,19 +106,26 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
     try {
       const res = await api.comments.list(postId);
       const items = res?.items || (Array.isArray(res) ? res : []);
-      const formatted = items.map((c) => ({
-        id: String(c.id),
-        userId: String(c.author?.id || c.user_id || c.user?.id || "unknown"),
-        userName: c.author?.name || c.author?.username || c.user?.name || c.user?.username || "Thành viên IT",
-        userAvatar: c.author?.avatar || c.user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(c.author?.username || c.author?.name || c.user_id || "dev")}`,
-        content: c.content || c.text || "",
-        parentId: c.parent_id ? String(c.parent_id) : null,
-        parent_id: c.parent_id ? String(c.parent_id) : null,
-        likes_count: c.likes_count || 0,
-        isPinned: Boolean(c.is_pinned),
-        isAccepted: Boolean(c.is_accepted_answer),
-        createdAt: c.created_at || new Date().toISOString()
-      }));
+      const flattenComment = (c, parentId = null) => {
+        const current = {
+          id: String(c.id),
+          userId: String(c.author?.id || c.user_id || c.user?.id || "unknown"),
+          userName: c.author?.name || c.author?.username || c.user?.name || c.user?.username || "Thành viên IT",
+          userAvatar: c.author?.avatar || c.user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(c.author?.username || c.author?.name || c.user_id || "dev")}`,
+          content: c.content || c.text || "",
+          parentId: c.parent_id ? String(c.parent_id) : (parentId ? String(parentId) : null),
+          parent_id: c.parent_id ? String(c.parent_id) : (parentId ? String(parentId) : null),
+          likes_count: c.likes_count || 0,
+          isPinned: Boolean(c.is_pinned),
+          isAccepted: Boolean(c.is_accepted_answer),
+          createdAt: c.created_at || new Date().toISOString()
+        };
+        const replies = Array.isArray(c.replies)
+          ? c.replies.flatMap((reply) => flattenComment(reply, c.id))
+          : [];
+        return [current, ...replies];
+      };
+      const formatted = items.flatMap((c) => flattenComment(c));
       setCommentsList(formatted);
     } catch (e) {
       console.warn("Could not load comments from API:", e);
@@ -88,19 +133,53 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
   }, [postId]);
 
   useEffect(() => {
+    let cancelled = false;
     hasScrolledToCommentsRef.current = false;
-    refreshComments();
+    Promise.resolve().then(() => {
+      if (!cancelled) refreshComments();
+    });
     if (postId) {
       api.quiz.getQuestions({ postId, limit: 1 })
         .then((res) => {
+          if (cancelled) return;
           const list = Array.isArray(res) ? res : (res?.questions || []);
           setHasQuiz(list.length > 0);
         })
         .catch(() => {
+          if (cancelled) return;
           setHasQuiz(Boolean(postInContext?.has_quiz || (postInContext?.quiz_count > 0)));
         });
     }
-  }, [postId, refreshComments]);
+    return () => {
+      cancelled = true;
+    };
+  }, [postId, refreshComments, postInContext?.has_quiz, postInContext?.quiz_count]);
+
+  useEffect(() => {
+    if (!showGifPicker && !showReplyGifPicker) return undefined;
+    if (gifQuery.trim().length === 1) return undefined;
+    let active = true;
+    const timerId = window.setTimeout(() => {
+      setGifLoading(true);
+      setGifError("");
+      api.media.searchGifs(gifQuery.trim())
+        .then((response) => {
+          if (active) setGifResults(response?.items || []);
+        })
+        .catch((error) => {
+          if (!active) return;
+          setGifResults([]);
+          setGifError(error?.message || "Không thể tìm GIF lúc này.");
+        })
+        .finally(() => {
+          if (active) setGifLoading(false);
+        });
+    }, 350);
+    return () => {
+      active = false;
+      window.clearTimeout(timerId);
+    };
+  }, [gifQuery, showGifPicker, showReplyGifPicker]);
 
   const post = useMemo(() => {
     // Ưu tiên dữ liệu tươi từ DB (directPost) thay vì cache localStorage cũ,
@@ -337,7 +416,7 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
     }
     const raw = parts.join(". ");
     return raw
-      .replace(/[#*`_~\[\]()>-]/g, " ")
+      .replace(/[#*`_~[\]()>-]/g, " ")
       .replace(/\s+/g, " ")
       .trim();
   };
@@ -762,6 +841,7 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
 
   const handleCommentFileChange = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     try {
       const res = await api.uploads.uploadImage(file);
@@ -770,19 +850,15 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
         addToast("Đã tải ảnh lên bình luận thành công! 🖼️", "success");
         return;
       }
-    } catch {
-      // fallback data url
+      throw new Error("Máy chủ không trả về đường dẫn ảnh.");
+    } catch (error) {
+      addToast(error?.message || "Không thể tải ảnh lên máy chủ.", "error");
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setCommentImage(reader.result);
-      addToast("Đã đính kèm ảnh thành công! 🖼️", "success");
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleReplyFileChange = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     try {
       const res = await api.uploads.uploadImage(file);
@@ -791,15 +867,10 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
         addToast("Đã tải ảnh lên phản hồi thành công! 🖼️", "success");
         return;
       }
-    } catch {
-      // fallback
+      throw new Error("Máy chủ không trả về đường dẫn ảnh.");
+    } catch (error) {
+      addToast(error?.message || "Không thể tải ảnh lên máy chủ.", "error");
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setReplyImage(reader.result);
-      addToast("Đã đính kèm ảnh vào phản hồi! 🖼️", "success");
-    };
-    reader.readAsDataURL(file);
   };
 
   // Xử lý Gửi bình luận (Hỗ trợ Text + Ảnh + GIF)
@@ -834,7 +905,6 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
           createdAt: new Date().toISOString()
         };
         setCommentsList((prev) => [...prev, optimisticComment]);
-        addToast("Đã gửi bình luận thành công! 💬", "success");
 
         try {
           const res = await api.comments.create(post.id, { content: finalContent });
@@ -842,10 +912,16 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
             setCommentsList((prev) =>
               prev.map((c) => (c.id === tempId ? { ...c, id: String(res.id) } : c))
             );
+            addToast("Đã gửi bình luận thành công! 💬", "success");
+          } else {
+            setCommentsList((prev) => prev.filter((c) => c.id !== tempId));
+            addToast("Không thể gửi bình luận.", "error");
           }
           refreshComments();
         } catch (err) {
           console.warn("Lỗi gửi bình luận API:", err);
+          setCommentsList((prev) => prev.filter((c) => c.id !== tempId));
+          addToast(err?.message || "Không thể gửi bình luận.", "error");
         }
       },
       "Vui lòng đăng nhập để gửi bình luận!"
@@ -881,7 +957,6 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
         createdAt: new Date().toISOString()
       };
       setCommentsList((prev) => [...prev, optimisticReply]);
-      addToast("Đã gửi phản hồi bình luận! 💬", "success");
 
       try {
         const res = await api.comments.create(post.id, {
@@ -892,10 +967,16 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
           setCommentsList((prev) =>
             prev.map((c) => (c.id === tempId ? { ...c, id: String(res.id) } : c))
           );
+          addToast("Đã gửi phản hồi bình luận! 💬", "success");
+        } else {
+          setCommentsList((prev) => prev.filter((c) => c.id !== tempId));
+          addToast("Không thể gửi phản hồi bình luận.", "error");
         }
         refreshComments();
       } catch (err) {
         console.warn("Lỗi gửi phản hồi:", err);
+        setCommentsList((prev) => prev.filter((c) => c.id !== tempId));
+        addToast(err?.message || "Không thể gửi phản hồi bình luận.", "error");
       }
     }, "Vui lòng đăng nhập để phản hồi bình luận!");
   };
@@ -913,14 +994,6 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
   };
 
   // Xử lý Báo cáo bài viết
-  const handleOpenReportModal = () => {
-    requireAuth(() => {
-      setShowReportModal(true);
-      setReportReason("spam");
-      setReportDetails("");
-    }, "Vui lòng đăng nhập để gửi báo cáo vi phạm!");
-  };
-
   const handleSubmitReport = async (e) => {
     e.preventDefault();
     setSubmittingReport(true);
@@ -2369,41 +2442,19 @@ tags: [${(post.tags || []).map((t) => `"${t}"`).join(", ")}]
               </div>
             )}
 
-            {/* GIF Picker Dropdown */}
-            {showGifPicker && (
-              <div className="mt-2 p-3 bg-base-100 rounded-2xl border border-base-300 shadow-xl space-y-2 animate-fade-in z-20">
-                <div className="flex items-center justify-between pb-1 border-b border-base-200">
-                  <span className="text-xs font-bold text-base-content flex items-center gap-1.5">
-                    <span>🎭</span>
-                    <span>Chọn GIF Lập Trình & Phản Hồi</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowGifPicker(false)}
-                    className="btn btn-xs btn-circle btn-ghost"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 max-h-48 overflow-y-auto p-1">
-                  {DEV_GIFS.map((g, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => {
-                        setCommentImage(g.url);
-                        setShowGifPicker(false);
-                      }}
-                      className="cursor-pointer group relative rounded-lg overflow-hidden border border-base-300 hover:border-primary hover:scale-[1.02] transition-all bg-base-200"
-                    >
-                      <img src={g.url} alt={g.name} className="w-full h-20 object-cover" loading="lazy" />
-                      <div className="absolute inset-x-0 bottom-0 bg-black/70 text-white text-[10px] p-1 text-center truncate">
-                        {g.name}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <GifPicker
+              isOpen={showGifPicker}
+              query={gifQuery}
+              onQueryChange={setGifQuery}
+              gifs={gifResults}
+              loading={gifLoading}
+              error={gifError}
+              onClose={() => setShowGifPicker(false)}
+              onSelect={(url) => {
+                setCommentImage(url);
+                setShowGifPicker(false);
+              }}
+            />
 
             <div className="flex flex-wrap justify-between items-center mt-2.5 gap-2">
               <div className="flex items-center gap-2">
@@ -2730,35 +2781,20 @@ tags: [${(post.tags || []).map((t) => `"${t}"`).join(", ")}]
                           </div>
                         )}
 
-                        {/* GIF Picker cho Reply */}
-                        {showReplyGifPicker && (
-                          <div className="p-2.5 bg-base-100 rounded-xl border border-base-300 shadow-lg space-y-1.5 animate-fade-in">
-                            <div className="flex items-center justify-between pb-1 border-b border-base-200">
-                              <span className="text-[11px] font-bold">Chọn GIF phản hồi</span>
-                              <button
-                                type="button"
-                                onClick={() => setShowReplyGifPicker(false)}
-                                className="btn btn-xs btn-circle btn-ghost"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 max-h-40 overflow-y-auto">
-                              {DEV_GIFS.map((g, idx) => (
-                                <div
-                                  key={idx}
-                                  onClick={() => {
-                                    setReplyImage(g.url);
-                                    setShowReplyGifPicker(false);
-                                  }}
-                                  className="cursor-pointer group relative rounded-lg overflow-hidden border border-base-300 hover:border-primary"
-                                >
-                                  <img src={g.url} alt={g.name} className="w-full h-16 object-cover" loading="lazy" />
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
+                        <GifPicker
+                          isOpen={showReplyGifPicker}
+                          query={gifQuery}
+                          onQueryChange={setGifQuery}
+                          gifs={gifResults}
+                          loading={gifLoading}
+                          error={gifError}
+                          onClose={() => setShowReplyGifPicker(false)}
+                          onSelect={(url) => {
+                            setReplyImage(url);
+                            setShowReplyGifPicker(false);
+                          }}
+                          compact
+                        />
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                           <div className="flex items-center gap-1.5">

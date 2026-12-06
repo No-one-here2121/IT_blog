@@ -3,17 +3,25 @@ from app.models.user import User
 
 def test_notifications_and_moderation(client, db_session):
     # Register 2 users
-    admin_user = client.post("/api/v1/auth/register", json={
+    client.post("/api/v1/auth/register", json={
         "email": "adminmod@test.com", "username": "adminmod", "name": "Admin Mod", "password": "Password123!"
-    }).json()
-    regular_user = client.post("/api/v1/auth/register", json={
+    })
+    client.post("/api/v1/auth/register", json={
         "email": "reguser@test.com", "username": "reguser", "name": "Reg User", "password": "Password123!"
-    }).json()
+    })
 
-    # Elevate admin_user to superuser in db
-    u_admin = db_session.query(User).filter(User.id == admin_user["user"]["id"]).first()
+    # Verify both users and elevate adminmod to superuser in db
+    u_admin = db_session.query(User).filter(User.username == "adminmod").first()
+    u_admin.is_active = True
+    u_admin.is_verified = True
     u_admin.is_superuser = True
+    u_reg = db_session.query(User).filter(User.username == "reguser").first()
+    u_reg.is_active = True
+    u_reg.is_verified = True
     db_session.commit()
+
+    admin_user = client.post("/api/v1/auth/login", json={"identifier": "adminmod", "password": "Password123!"}).json()
+    regular_user = client.post("/api/v1/auth/login", json={"identifier": "reguser", "password": "Password123!"}).json()
 
     h_admin = {"Authorization": f"Bearer {admin_user['access_token']}"}
     h_reg = {"Authorization": f"Bearer {regular_user['access_token']}"}

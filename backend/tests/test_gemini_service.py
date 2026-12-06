@@ -176,8 +176,8 @@ def test_test_key_uses_interactions_api(monkeypatch):
     assert request["json"]["input"] == "Hello, respond with 'OK' if you can read this."
 
 
-def test_gemini_key_endpoints(client: TestClient, test_user_token: str):
-    headers = {"Authorization": f"Bearer {test_user_token}"}
+def test_gemini_key_endpoints(client: TestClient, admin_token: str):
+    headers = {"Authorization": f"Bearer {admin_token}"}
 
     # 1. Update keys via endpoint
     new_keys = [

@@ -39,21 +39,6 @@ export default function QuizPage({ params = {}, onNavigate }) {
   // Trang thai bat dau lam bai: Chi bat dau ngay neu co postId hoac courseId hop le
   const [isExamStarted, setIsExamStarted] = useState(Boolean(cleanCourseId || cleanPostId));
 
-  useEffect(() => {
-    setActivePostId(cleanPostId);
-    setActiveCourseId(cleanCourseId);
-    if (title) setActiveTitle(title);
-    if (cleanCourseId || cleanPostId) {
-      setIsExamStarted(true);
-      setQuestions([]);
-      setAnswers({});
-      setSubmitted(false);
-      setFilterWrongOnly(false);
-    } else {
-      setIsExamStarted(false);
-    }
-  }, [cleanCourseId, cleanPostId, title]);
-
   const [allPoolQuestions, setAllPoolQuestions] = useState([]);
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
@@ -67,6 +52,28 @@ export default function QuizPage({ params = {}, onNavigate }) {
 
   // Review Wrong Answers Filter State
   const [filterWrongOnly, setFilterWrongOnly] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setActivePostId(cleanPostId);
+      setActiveCourseId(cleanCourseId);
+      if (title) setActiveTitle(title);
+      if (cleanCourseId || cleanPostId) {
+        setIsExamStarted(true);
+        setQuestions([]);
+        setAnswers({});
+        setSubmitted(false);
+        setFilterWrongOnly(false);
+      } else {
+        setIsExamStarted(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cleanCourseId, cleanPostId, title]);
 
   // Quiz History Modal States
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -166,109 +173,9 @@ export default function QuizPage({ params = {}, onNavigate }) {
     : cleanCourseId;
   const effectiveTitle = activeTitle || title;
 
-  // 2. Tai toan bo cau hoi cua chu de da chon tu backend hoac fallback
-  useEffect(() => {
-    let ignore = false;
-    setLoading(true);
-    setQuestions([]);
-    setAllPoolQuestions([]);
-
-    const queryParams = {
-      limit: 200,
-      randomize: false,
-    };
-    if (effectiveCourseId) queryParams.course_id = effectiveCourseId;
-    if (effectivePostId) {
-      queryParams.post_id = effectivePostId;
-    } else if (selectedTopic && selectedTopic !== "all") {
-      queryParams.language = selectedTopic;
-    }
-
-    api.quiz.getQuestions(queryParams)
-      .then((res) => {
-        if (ignore) return;
-        let list = Array.isArray(res) ? res : (res?.questions || []);
-        if (!list || list.length === 0) {
-          if (effectivePostId) {
-            const matchedPq = DEFAULT_POST_QUIZZES.find((pq) => Number(pq.post_id) === Number(effectivePostId));
-            if (matchedPq?.question_ids) {
-              list = DEFAULT_QUIZ_QUESTIONS.filter((q) => matchedPq.question_ids.includes(Number(q.id)));
-            } else {
-              list = DEFAULT_QUIZ_QUESTIONS.filter((q) => Array.isArray(q.post_ids) && q.post_ids.includes(Number(effectivePostId)));
-            }
-          } else if (selectedTopic === "all") {
-            list = DEFAULT_QUIZ_QUESTIONS;
-          } else {
-            const aliases = TOPIC_ALIASES[selectedTopic] || [selectedTopic.toLowerCase()];
-            list = DEFAULT_QUIZ_QUESTIONS.filter((q) => {
-              const lang = (q.language || "").toLowerCase();
-              return aliases.some((a) => lang.includes(a));
-            });
-            if (list.length === 0) list = DEFAULT_QUIZ_QUESTIONS;
-          }
-        }
-        const normalized = (list || []).map((q, idx) => ({
-          ...q,
-          id: q.id != null && String(q.id).trim() !== "" ? String(q.id) : `pool_${idx + 1}`
-        }));
-        setAllPoolQuestions(normalized);
-
-        // Neu dang trong che do thi, nap ngay bo cau hoi vua lay vao bai thi
-        if (isExamStarted && normalized.length > 0) {
-          prepareExamQuestions(normalized);
-          setTimerActive(true);
-        }
-
-        // Nếu đang load câu hỏi theo postId, câu hỏi mới có thể vừa được tạo.
-        // Refresh topics và postQuizzes để cập nhật danh sách ngay lập tức.
-        if (effectivePostId && normalized.length > 0) {
-          loadTopics();
-          loadPostQuizzes();
-        }
-      })
-      .catch((err) => {
-        if (ignore) return;
-        console.warn("Quiz questions fetch error, using local fallback data:", err);
-        let list = [];
-        if (effectivePostId) {
-          const matchedPq = DEFAULT_POST_QUIZZES.find((pq) => Number(pq.post_id) === Number(effectivePostId));
-          if (matchedPq?.question_ids) {
-            list = DEFAULT_QUIZ_QUESTIONS.filter((q) => matchedPq.question_ids.includes(Number(q.id)));
-          } else {
-            list = DEFAULT_QUIZ_QUESTIONS.filter((q) => Array.isArray(q.post_ids) && q.post_ids.includes(Number(effectivePostId)));
-          }
-        } else if (selectedTopic && selectedTopic !== "all") {
-          const aliases = TOPIC_ALIASES[selectedTopic] || [selectedTopic.toLowerCase()];
-          const matched = DEFAULT_QUIZ_QUESTIONS.filter((q) => {
-            const lang = (q.language || "").toLowerCase();
-            return aliases.some((a) => lang.includes(a));
-          });
-          list = matched.length > 0 ? matched : DEFAULT_QUIZ_QUESTIONS;
-        } else {
-          list = DEFAULT_QUIZ_QUESTIONS;
-        }
-        const normalized = (list || []).map((q, idx) => ({
-          ...q,
-          id: q.id != null && String(q.id).trim() !== "" ? String(q.id) : `fallback_${idx + 1}`
-        }));
-        setAllPoolQuestions(normalized);
-        if (isExamStarted && normalized.length > 0) {
-          prepareExamQuestions(normalized);
-          setTimerActive(true);
-        }
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, [effectiveCourseId, effectivePostId, selectedTopic, loadTopics, loadPostQuizzes]);
-
-  // 3. Chuan bi bo cau hoi
-  const prepareExamQuestions = useCallback((customPool = null) => {
-    const pool = customPool || allPoolQuestions;
+  // 2. Chuan bi bo cau hoi
+  const prepareExamQuestions = useCallback((customPool) => {
+    const pool = customPool ?? allPoolQuestions;
     if (!pool || pool.length === 0) {
       setQuestions([]);
       return;
@@ -312,11 +219,112 @@ export default function QuizPage({ params = {}, onNavigate }) {
     setTimeLeft(allottedSeconds);
   }, [allPoolQuestions, selectedCount, selectedDifficulty, effectivePostId, effectiveCourseId]);
 
+  // 3. Tai toan bo cau hoi cua chu de da chon tu backend hoac fallback
+  useEffect(() => {
+    let ignore = false;
+    Promise.resolve().then(() => {
+      if (ignore) return;
+      setLoading(true);
+      setQuestions([]);
+      setAllPoolQuestions([]);
+    });
+
+    const queryParams = {
+      limit: 200,
+      randomize: false,
+    };
+    if (effectiveCourseId) queryParams.course_id = effectiveCourseId;
+    if (effectivePostId) {
+      queryParams.post_id = effectivePostId;
+    } else if (selectedTopic && selectedTopic !== "all") {
+      queryParams.language = selectedTopic;
+    }
+
+    api.quiz.getQuestions(queryParams)
+      .then((res) => {
+        if (ignore) return;
+        let list = Array.isArray(res) ? res : (res?.questions || []);
+        if (!list || list.length === 0) {
+          if (effectivePostId) {
+            const matchedPq = DEFAULT_POST_QUIZZES.find((pq) => Number(pq.post_id) === Number(effectivePostId));
+            if (matchedPq?.question_ids) {
+              list = DEFAULT_QUIZ_QUESTIONS.filter((q) => matchedPq.question_ids.includes(Number(q.id)));
+            } else {
+              list = DEFAULT_QUIZ_QUESTIONS.filter((q) => Array.isArray(q.post_ids) && q.post_ids.includes(Number(effectivePostId)));
+            }
+          } else if (selectedTopic === "all") {
+            list = DEFAULT_QUIZ_QUESTIONS;
+          } else {
+            const aliases = TOPIC_ALIASES[selectedTopic] || [selectedTopic.toLowerCase()];
+            list = DEFAULT_QUIZ_QUESTIONS.filter((q) => {
+              const lang = (q.language || "").toLowerCase();
+              return aliases.some((a) => lang.includes(a));
+            });
+            if (list.length === 0) list = DEFAULT_QUIZ_QUESTIONS;
+          }
+        }
+        const normalized = (list || []).map((q, idx) => ({
+          ...q,
+          id: q.id != null && String(q.id).trim() !== "" ? String(q.id) : `pool_${idx + 1}`
+        }));
+        setAllPoolQuestions(normalized);
+
+        // Nếu đang load câu hỏi theo postId, câu hỏi mới có thể vừa được tạo.
+        // Refresh topics và postQuizzes để cập nhật danh sách ngay lập tức.
+        if (effectivePostId && normalized.length > 0) {
+          loadTopics();
+          loadPostQuizzes();
+        }
+      })
+      .catch((err) => {
+        if (ignore) return;
+        console.warn("Quiz questions fetch error, using local fallback data:", err);
+        let list;
+        if (effectivePostId) {
+          const matchedPq = DEFAULT_POST_QUIZZES.find((pq) => Number(pq.post_id) === Number(effectivePostId));
+          if (matchedPq?.question_ids) {
+            list = DEFAULT_QUIZ_QUESTIONS.filter((q) => matchedPq.question_ids.includes(Number(q.id)));
+          } else {
+            list = DEFAULT_QUIZ_QUESTIONS.filter((q) => Array.isArray(q.post_ids) && q.post_ids.includes(Number(effectivePostId)));
+          }
+        } else if (selectedTopic && selectedTopic !== "all") {
+          const aliases = TOPIC_ALIASES[selectedTopic] || [selectedTopic.toLowerCase()];
+          const matched = DEFAULT_QUIZ_QUESTIONS.filter((q) => {
+            const lang = (q.language || "").toLowerCase();
+            return aliases.some((a) => lang.includes(a));
+          });
+          list = matched.length > 0 ? matched : DEFAULT_QUIZ_QUESTIONS;
+        } else {
+          list = DEFAULT_QUIZ_QUESTIONS;
+        }
+        const normalized = (list || []).map((q, idx) => ({
+          ...q,
+          id: q.id != null && String(q.id).trim() !== "" ? String(q.id) : `fallback_${idx + 1}`
+        }));
+        setAllPoolQuestions(normalized);
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [effectiveCourseId, effectivePostId, selectedTopic, loadTopics, loadPostQuizzes]);
+
   useEffect(() => {
     if (isExamStarted && allPoolQuestions.length > 0 && questions.length === 0) {
-      prepareExamQuestions(allPoolQuestions);
-      setTimerActive(true);
+      let cancelled = false;
+      Promise.resolve().then(() => {
+        if (cancelled) return;
+        prepareExamQuestions(allPoolQuestions);
+        setTimerActive(true);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
+    return undefined;
   }, [allPoolQuestions, isExamStarted, questions.length, prepareExamQuestions]);
 
   const handleStartExam = (topicId) => {

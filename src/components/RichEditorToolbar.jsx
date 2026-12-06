@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useRef, useState } from "react";
-import { saveLocalImage } from "../utils/imageStore";
+import { api } from "../services/api";
+import { useToast } from "../context/ToastContext";
 
 /**
  * Thanh công cụ soạn thảo kiểu Word cho IT Blog.
@@ -43,6 +44,7 @@ export function toVideoMarkdown(rawUrl) {
 export default function RichEditorToolbar({ textareaRef, value, onChange }) {
   const fileRef = useRef(null);
   const [uploading, setUploading] = useState(false);
+  const { addToast } = useToast();
   const safeValue = value || "";
 
   const refocusSelect = (ls, le) => {
@@ -88,41 +90,6 @@ export default function RichEditorToolbar({ textareaRef, value, onChange }) {
     insertBlock("![" + alt.trim() + "](" + url.trim() + ")");
   };
 
-  // Nen anh + luu blob vao IndexedDB, content chi giu placeholder ngan
-  // dang ![alt](local:img_xxx) — khong nhet base64 vao textarea nua.
-  const fileToLocalRef = (file) =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = async () => {
-          try {
-            const maxW = 1280;
-            const scale = img.width > maxW ? maxW / img.width : 1;
-            const w = Math.max(1, Math.round(img.width * scale));
-            const h = Math.max(1, Math.round(img.height * scale));
-            const canvas = document.createElement("canvas");
-            canvas.width = w;
-            canvas.height = h;
-            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.82));
-            if (!blob) throw new Error("Không nén được ảnh");
-            const id =
-              "img_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
-            await saveLocalImage(id, blob);
-            const alt = ((file.name || "anh-minh-hoa").replace(/\.[^.]+$/, "") || "anh-minh-hoa").slice(0, 60);
-            resolve("![" + alt + "](local:" + id + ")");
-          } catch (e) {
-            reject(e);
-          }
-        };
-        img.onerror = () => reject(new Error("Không đọc được file ảnh"));
-        img.src = reader.result;
-      };
-      reader.onerror = () => reject(new Error("Không đọc được file ảnh"));
-      reader.readAsDataURL(file);
-    });
-
   const handleImageFile = async (file) => {
     if (!file || uploading) return;
     if (!file.type.startsWith("image/")) {
@@ -131,10 +98,13 @@ export default function RichEditorToolbar({ textareaRef, value, onChange }) {
     }
     setUploading(true);
     try {
-      const md = await fileToLocalRef(file);
-      insertBlock(md);
-    } catch {
-      alert("Không đọc được file ảnh, vui lòng chọn file khác.");
+      const response = await api.uploads.uploadImage(file);
+      if (!response?.url) throw new Error("Máy chủ không trả về đường dẫn ảnh.");
+      const alt = ((file.name || "anh-minh-hoa").replace(/\.[^.]+$/, "") || "anh-minh-hoa").slice(0, 60);
+      insertBlock(`![${alt}](${response.url})`);
+      addToast("Đã tải ảnh lên máy chủ và chèn vào bài viết.", "success");
+    } catch (error) {
+      addToast(error?.message || "Không thể tải ảnh lên máy chủ.", "error");
     } finally {
       setUploading(false);
     }
@@ -290,7 +260,9 @@ export default function RichEditorToolbar({ textareaRef, value, onChange }) {
           accept="image/*"
           className="hidden"
           onChange={(e) => {
-            handleImageFile(e.target.files?.[0]);
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            handleImageFile(file);
             e.target.value = "";
           }}
         />
