@@ -341,8 +341,6 @@ def get_courses(
     )
 
     effective_user = current_user
-    if not effective_user:
-        effective_user = db.query(User).filter(User.is_superuser == True).first() or db.query(User).first()
 
     # Pre-fetch current user enrollment & progress in a single batch
     user_enrolled_courses = set()
@@ -443,8 +441,6 @@ def get_course_detail(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Khóa học không tồn tại")
 
     effective_user = current_user
-    if not effective_user:
-        effective_user = db.query(User).filter(User.is_superuser == True).first() or db.query(User).first()
 
     completed_lesson_ids = set()
     is_enrolled = False
@@ -827,8 +823,6 @@ def enroll_course(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Khóa học không tồn tại")
 
     effective_user = current_user
-    if not effective_user:
-        effective_user = db.query(User).filter(User.is_superuser == True).first() or db.query(User).first()
 
     user_id = effective_user.id if effective_user else 1
 
@@ -871,8 +865,6 @@ def complete_lesson(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bài học không tồn tại trong khóa học")
 
     effective_user = current_user
-    if not effective_user:
-        effective_user = db.query(User).filter(User.is_superuser == True).first() or db.query(User).first()
 
     user_id = effective_user.id if effective_user else 1
 

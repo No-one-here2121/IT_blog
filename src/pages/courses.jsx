@@ -8,6 +8,27 @@ const createTempId = () => Date.now();
 
 const ENROLLED_COURSES_KEY = "it_blog_enrolled_courses";
 const COMPLETED_LESSONS_KEY = "it_blog_completed_lessons";
+const SAVED_COURSES_KEY = "it_blog_saved_courses";
+
+const getStoredSavedCourseIds = (userId) => {
+  if (!userId) return new Set();
+  try {
+    const raw = localStorage.getItem(`${SAVED_COURSES_KEY}_${userId}`);
+    const list = raw ? JSON.parse(raw) : [];
+    return new Set(list.map(String));
+  } catch {
+    return new Set();
+  }
+};
+
+const saveStoredSavedCourseIds = (userId, idSet) => {
+  if (!userId) return;
+  try {
+    localStorage.setItem(`${SAVED_COURSES_KEY}_${userId}`, JSON.stringify(Array.from(idSet)));
+  } catch {
+    // ignore
+  }
+};
 
 const getStoredEnrolledIds = (userId) => {
   try {
@@ -72,6 +93,21 @@ const saveStoredCompletedLessonId = (userId, lessonId, isCompleted = true) => {
 };
 
 const mergeCoursesWithStorage = (courseList, userId) => {
+  if (!userId) {
+    return (courseList || []).map((c) => {
+      const baseCount = typeof c.enrolled_students === "number"
+        ? c.enrolled_students
+        : (typeof c.enrolled_count === "number" ? c.enrolled_count : 0);
+      return {
+        ...c,
+        enrolled_students: baseCount,
+        is_enrolled: false,
+        user_progress_percent: 0,
+        lessons: (c.lessons || []).map((l) => ({ ...l, is_completed: false }))
+      };
+    });
+  }
+
   const enrolledIds = getStoredEnrolledIds(userId);
   const completedLessonIds = getStoredCompletedLessonIds(userId);
 
@@ -102,7 +138,8 @@ const mergeCoursesWithStorage = (courseList, userId) => {
 export default function CoursesPage({ onNavigate, params }) {
   const { currentUser, requireAuth, isAdmin } = useAuth();
   const { addToast } = useToast();
-  const [courses, setCourses] = useState(() => mergeCoursesWithStorage(INITIAL_COURSES));
+  const [courses, setCourses] = useState(() => mergeCoursesWithStorage(INITIAL_COURSES, null));
+  const [savedCourseIds, setSavedCourseIds] = useState(() => getStoredSavedCourseIds(currentUser?.id));
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [certificateCourse, setCertificateCourse] = useState(null);
 
@@ -115,6 +152,7 @@ export default function CoursesPage({ onNavigate, params }) {
   const [levelFilter, setLevelFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [showEnrolledOnly, setShowEnrolledOnly] = useState(false);
+  const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [lessonStatusFilter, setLessonStatusFilter] = useState("all");
   // Tab trong modal chi tiết khóa học: "lessons" (Bài học) | "articles" (Bài viết liên quan)
   const [courseDetailTab, setCourseDetailTab] = useState("lessons");
@@ -303,10 +341,33 @@ export default function CoursesPage({ onNavigate, params }) {
 
     const matchesLevel = levelFilter === "all" || course.level === levelFilter;
     const matchesCategory = categoryFilter === "all" || course.category_name === categoryFilter;
-    const matchesEnrolled = !showEnrolledOnly || course.is_enrolled;
+    const matchesEnrolled = !showEnrolledOnly || (Boolean(currentUser) && course.is_enrolled);
+    const matchesSaved = !showSavedOnly || (Boolean(currentUser) && (savedCourseIds.has(String(course.id)) || (course.slug && savedCourseIds.has(String(course.slug)))));
 
-    return matchesSearch && matchesLevel && matchesCategory && matchesEnrolled;
+    return matchesSearch && matchesLevel && matchesCategory && matchesEnrolled && matchesSaved;
   });
+
+  const handleToggleSaveCourse = (course) => {
+    requireAuth(() => {
+      const key = String(course.slug || course.id);
+      const idKey = String(course.id);
+      setSavedCourseIds((prev) => {
+        const next = new Set(prev);
+        const alreadySaved = next.has(key) || next.has(idKey);
+        if (alreadySaved) {
+          next.delete(key);
+          next.delete(idKey);
+          addToast(`Đã bỏ lưu khóa học "${course.title}"`, "info");
+        } else {
+          next.add(key);
+          next.add(idKey);
+          addToast(`Đã lưu khóa học "${course.title}" vào danh sách của bạn! 🔖`, "success");
+        }
+        saveStoredSavedCourseIds(currentUser?.id, next);
+        return next;
+      });
+    }, "Vui lòng đăng nhập để lưu khóa học!");
+  };
 
   // Create Course Modal State
   const [showCreateCourseModal, setShowCreateCourseModal] = useState(isAdmin && params?.action === "create");
@@ -436,14 +497,24 @@ export default function CoursesPage({ onNavigate, params }) {
   };
 
   const fetchAllCourses = useCallback(() => {
+    Promise.resolve().then(() => {
+      setSavedCourseIds(getStoredSavedCourseIds(currentUser?.id));
+      if (!currentUser?.id) {
+        setShowEnrolledOnly(false);
+        setShowSavedOnly(false);
+      }
+    });
     api.courses.list()
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
           setCourses(mergeCoursesWithStorage(data, currentUser?.id));
+        } else {
+          setCourses(mergeCoursesWithStorage(INITIAL_COURSES, currentUser?.id));
         }
       })
       .catch((err) => {
         console.warn("Failed to fetch courses from backend:", err);
+        setCourses(mergeCoursesWithStorage(INITIAL_COURSES, currentUser?.id));
       });
   }, [currentUser?.id]);
 
@@ -915,12 +986,27 @@ export default function CoursesPage({ onNavigate, params }) {
           {/* Enrolled Only Toggle */}
           <button
             type="button"
-            onClick={() => setShowEnrolledOnly((prev) => !prev)}
+            onClick={() => {
+              requireAuth(() => setShowEnrolledOnly((prev) => !prev), "Vui lòng đăng nhập để xem khóa học đang học!");
+            }}
             className={`btn btn-xs rounded-xl font-bold transition-all ${
               showEnrolledOnly ? "btn-secondary text-white shadow-xs" : "btn-outline border-base-300"
             }`}
           >
-            🎓 Đang học ({courses.filter((c) => c.is_enrolled).length})
+            🎓 Đang học ({currentUser ? courses.filter((c) => c.is_enrolled).length : 0})
+          </button>
+
+          {/* Saved Only Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              requireAuth(() => setShowSavedOnly((prev) => !prev), "Vui lòng đăng nhập để xem khóa học đã lưu!");
+            }}
+            className={`btn btn-xs rounded-xl font-bold transition-all ${
+              showSavedOnly ? "btn-primary text-white shadow-xs" : "btn-outline border-base-300"
+            }`}
+          >
+            🔖 Đã lưu ({currentUser ? courses.filter((c) => savedCourseIds.has(String(c.id)) || (c.slug && savedCourseIds.has(String(c.slug)))).length : 0})
           </button>
 
           {/* Export Learning Summary Button (Admin only) */}
@@ -950,6 +1036,7 @@ export default function CoursesPage({ onNavigate, params }) {
               setLevelFilter("all");
               setCategoryFilter("all");
               setShowEnrolledOnly(false);
+              setShowSavedOnly(false);
             }}
             className="btn btn-sm btn-outline btn-primary rounded-xl"
           >
@@ -986,6 +1073,21 @@ export default function CoursesPage({ onNavigate, params }) {
               <span className="absolute bottom-3 right-3 badge bg-neutral/80 text-white border-none text-xs backdrop-blur-xs font-medium">
                 {c.category_name || "IT"}
               </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggleSaveCourse(c);
+                }}
+                title={currentUser && (savedCourseIds.has(String(c.id)) || (c.slug && savedCourseIds.has(String(c.slug)))) ? "Bỏ lưu khóa học" : "Lưu khóa học"}
+                className={`absolute top-3 right-3 btn btn-xs btn-circle border-none shadow-sm ${
+                  currentUser && (savedCourseIds.has(String(c.id)) || (c.slug && savedCourseIds.has(String(c.slug))))
+                    ? "bg-primary text-white"
+                    : "bg-base-100/85 text-base-content hover:bg-base-100"
+                }`}
+              >
+                🔖
+              </button>
             </div>
 
             {/* Body */}
@@ -1005,7 +1107,7 @@ export default function CoursesPage({ onNavigate, params }) {
                 <span>👥 {c.enrolled_students || 0} học viên</span>
               </div>
 
-              {c.is_enrolled && (
+              {currentUser && c.is_enrolled && (
                 <div className="mt-4 pt-3 border-t border-base-200">
                   <div className="flex items-center justify-between text-xs font-semibold mb-1">
                     <span className="text-base-content/60">Tiến độ</span>
@@ -1080,7 +1182,15 @@ export default function CoursesPage({ onNavigate, params }) {
                 </button>
               ) : (
                 <button
-                  onClick={() => openCourseModal(c)}
+                  type="button"
+                  onClick={() => {
+                    const nextLesson = (c.lessons || []).find((l) => !l.is_completed) || (c.lessons || [])[0];
+                    if (nextLesson) {
+                      handleStartLesson(c, nextLesson);
+                    } else {
+                      openCourseModal(c);
+                    }
+                  }}
                   className="btn btn-success btn-sm flex-1 rounded-xl font-bold text-white shadow-sm"
                 >
                   Vào học

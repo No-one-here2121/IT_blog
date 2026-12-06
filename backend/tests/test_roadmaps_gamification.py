@@ -33,7 +33,8 @@ def test_roadmaps_lifecycle(client: TestClient, db_session: Session, test_user: 
     list_resp = client.get("/api/v1/roadmaps?level=basic", headers=headers)
     assert list_resp.status_code == 200
     assert len(list_resp.json()) >= 1
-    assert list_resp.json()[0]["total_steps"] == 3
+    created_rm = next(r for r in list_resp.json() if r["id"] == roadmap_id)
+    assert created_rm["total_steps"] == 3
 
     # 3. Get roadmap detail by slug
     detail_resp = client.get(f"/api/v1/roadmaps/{slug}", headers=headers)

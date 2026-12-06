@@ -964,20 +964,49 @@ ${mdRows}
     }
   };
 
+  const [aiPostResults, setAiPostResults] = useState({});
+  const [moderatingPostId, setModeratingPostId] = useState(null);
+
+  const handleAiModeratePost = async (post) => {
+    setModeratingPostId(post.id);
+    try {
+      const mod = await api.ai.moderate({
+        title: post.title || "",
+        content: post.content || post.excerpt || post.title || ""
+      });
+      setAiPostResults((prev) => ({ ...prev, [post.id]: mod }));
+      if (mod.verdict === "approved" && mod.is_safe) {
+        addToast(`AI đánh giá bài "${post.title}" ĐẠT CHUẨN (${Math.round((mod.quality_score || 0.8) * 100)}% chất lượng) 🤖`, "success");
+      } else {
+        addToast(`AI phát hiện vấn đề ở bài "${post.title}" — cần xem xét! ⚠️`, "warning");
+      }
+    } catch (err) {
+      addToast(err?.message || "Lỗi khi chạy AI kiểm duyệt bài viết.", "error");
+    } finally {
+      setModeratingPostId(null);
+    }
+  };
+
   const handleRunAutoModeration = async () => {
-    if (pendingPosts.length === 0) {
-      addToast("Không có bài viết nào đang chờ duyệt!", "info");
+    const targets = pendingPosts.length > 0 ? pendingPosts : approvedPosts.slice(0, 15);
+    if (targets.length === 0) {
+      addToast("Chưa có bài viết nào để AI kiểm duyệt!", "info");
       return;
     }
     setIsAutoModerating(true);
     let approvedCount = 0;
     let flaggedCount = 0;
+    const isPendingMode = pendingPosts.length > 0;
 
-    for (const post of pendingPosts) {
+    for (const post of targets) {
       try {
-        const mod = await api.ai.moderate({ title: post.title, content: post.content });
+        const mod = await api.ai.moderate({
+          title: post.title || "",
+          content: post.content || post.excerpt || post.title || ""
+        });
+        setAiPostResults((prev) => ({ ...prev, [post.id]: mod }));
         if (mod.verdict === "approved" && mod.is_safe) {
-          approvePost(post.id);
+          if (isPendingMode) approvePost(post.id);
           approvedCount++;
         } else {
           flaggedCount++;
@@ -988,7 +1017,11 @@ ${mdRows}
     }
 
     setIsAutoModerating(false);
-    addToast(`AI Gemini đã duyệt xong: ${approvedCount} bài được xuất bản tự động, ${flaggedCount} bài cần kiểm tra thủ công.`, "success");
+    if (isPendingMode) {
+      addToast(`AI đã duyệt xong ${targets.length} bài chờ duyệt: ${approvedCount} bài đạt chuẩn, ${flaggedCount} bài cần kiểm tra thủ công.`, "success");
+    } else {
+      addToast(`AI hậu kiểm xong ${targets.length} bài viết: ${approvedCount} bài an toàn, ${flaggedCount} bài bị gắn cờ cần xem xét.`, flaggedCount > 0 ? "warning" : "success");
+    }
   };
 
   // MÀN HÌNH CHẶN QUYỀN TRUY CẬP (ACCESS GUARD) CHO KHÁCH & THÀNH VIÊN USER
@@ -1520,28 +1553,34 @@ ${mdRows}
               <div className="flex items-center gap-2 justify-center sm:justify-start">
                 <span className="badge badge-primary text-white font-bold text-xs">Tự động hóa</span>
                 <h3 className="font-extrabold text-base text-base-content">
-                  Kiểm duyệt hàng loạt bài viết chờ duyệt với Gemini AI
+                  {pendingPosts.length > 0
+                    ? "Kiểm duyệt hàng loạt bài viết chờ duyệt với Gemini AI"
+                    : "AI Quét hậu kiểm tự động các bài viết đã xuất bản"}
                 </h3>
               </div>
               <p className="text-xs text-base-content/70">
-                AI sẽ đọc tiêu đề và nội dung {pendingPosts.length} bài viết chờ duyệt, phân tích spam, độ chuẩn CNTT và xuất bản tự động nếu bài đạt chuẩn.
+                {pendingPosts.length > 0
+                  ? `AI sẽ đọc tiêu đề và nội dung ${pendingPosts.length} bài viết chờ duyệt, phân tích spam, độ chuẩn CNTT và xuất bản tự động nếu bài đạt chuẩn.`
+                  : `Hiện không có bài chờ duyệt. AI sẽ quét hậu kiểm ${Math.min(approvedPosts.length, 15)} bài viết đã xuất bản để phát hiện spam, nội dung độc hại hoặc lạc đề.`}
               </p>
             </div>
             <button
               type="button"
               onClick={handleRunAutoModeration}
-              disabled={isAutoModerating || pendingPosts.length === 0}
+              disabled={isAutoModerating || (pendingPosts.length === 0 && approvedPosts.length === 0)}
               className="btn btn-primary text-white font-bold text-xs rounded-xl px-5 shrink-0 shadow-sm"
             >
               {isAutoModerating ? (
                 <>
                   <span className="loading loading-spinner loading-xs"></span>
-                  Đang phân tích {pendingPosts.length} bài...
+                  Đang phân tích {pendingPosts.length > 0 ? pendingPosts.length : Math.min(approvedPosts.length, 15)} bài...
                 </>
               ) : (
                 <>
                   <span>⚡</span>
-                  Chạy duyệt AI tự động ({pendingPosts.length})
+                  {pendingPosts.length > 0
+                    ? `Chạy duyệt AI tự động (${pendingPosts.length})`
+                    : `Quét hậu kiểm AI (${Math.min(approvedPosts.length, 15)})`}
                 </>
               )}
             </button>
@@ -3548,10 +3587,53 @@ ${mdRows}
                       {author.name} {isMine && "(bạn)"}
                     </span>
                   </div>
+
+                  {aiPostResults[post.id] && (
+                    <div className={`mt-2 p-3 rounded-xl border text-xs space-y-1 ${
+                      aiPostResults[post.id].verdict === "approved" && aiPostResults[post.id].is_safe
+                        ? "bg-success/10 border-success/30 text-base-content"
+                        : "bg-warning/10 border-warning/40 text-base-content"
+                    }`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                        <span>
+                          🤖 AI Kiểm duyệt:{" "}
+                          {aiPostResults[post.id].verdict === "approved" && aiPostResults[post.id].is_safe
+                            ? "✅ Đạt chuẩn xuất bản"
+                            : aiPostResults[post.id].verdict === "rejected" || !aiPostResults[post.id].is_safe
+                            ? "⚠️ Vi phạm / Không an toàn"
+                            : "⚡ Cần xem xét thủ công"}
+                        </span>
+                        <span className="font-mono text-[11px] opacity-80">
+                          Spam: {Math.round((aiPostResults[post.id].spam_score || 0) * 100)}% • Độc hại: {Math.round((aiPostResults[post.id].toxicity_score || 0) * 100)}% • Chất lượng: {Math.round((aiPostResults[post.id].quality_score || 0.8) * 100)}%
+                        </span>
+                      </div>
+                      {Array.isArray(aiPostResults[post.id].reasons) && aiPostResults[post.id].reasons.length > 0 && (
+                        <ul className="list-disc pl-4 text-[11px] opacity-85">
+                          {aiPostResults[post.id].reasons.map((r, i) => (
+                            <li key={i}>{r}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Các nút xử lý duyệt / từ chối */}
                 <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-base-200">
+                  <button
+                    type="button"
+                    onClick={() => handleAiModeratePost(post)}
+                    disabled={moderatingPostId === post.id}
+                    className="btn btn-xs btn-outline btn-secondary gap-1 font-bold"
+                    title="Chạy AI Gemini kiểm duyệt nội dung bài viết này"
+                  >
+                    {moderatingPostId === post.id ? (
+                      <span className="loading loading-spinner loading-xs"></span>
+                    ) : (
+                      <span>🤖</span>
+                    )}
+                    <span>{aiPostResults[post.id] ? "Quét lại AI" : "Kiểm duyệt AI"}</span>
+                  </button>
                   <button
                     onClick={() => setPreviewPost(post)}
                     className="btn btn-xs btn-outline gap-1 font-semibold"

@@ -45,6 +45,7 @@ class RoadmapResponse(BaseModel):
     total_steps: int = 0
     completed_steps: int = 0
     progress_percentage: float = 0.0
+    steps: List[RoadmapStepResponse] = []
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -62,6 +63,7 @@ class RoadmapDetailResponse(BaseModel):
     total_steps: int = 0
     completed_steps: int = 0
     progress_percentage: float = 0.0
+    steps: List[RoadmapStepResponse] = []
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

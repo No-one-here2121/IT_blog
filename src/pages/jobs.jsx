@@ -111,6 +111,34 @@ export default function JobsPage({ onNavigate, params }) {
   });
   const [showSavedOnly, setShowSavedOnly] = useState(false);
 
+  // Applied Jobs State (per user)
+  const appliedJobsStorageKey = `it_blog_applied_jobs_${currentUser?.id || "guest"}`;
+  const [appliedJobs, setAppliedJobs] = useState(() => {
+    try {
+      const raw = localStorage.getItem(`it_blog_applied_jobs_${currentUser?.id || "guest"}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showAppliedOnly, setShowAppliedOnly] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        const raw = localStorage.getItem(appliedJobsStorageKey);
+        setAppliedJobs(raw ? JSON.parse(raw) : []);
+      } catch {
+        setAppliedJobs([]);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [appliedJobsStorageKey]);
+
   // AI Job Filter & Google Search States
   const [showAiFilterModal, setShowAiFilterModal] = useState(false);
   const [aiFilterQuery, setAiFilterQuery] = useState("");
@@ -567,6 +595,9 @@ ${rows}
       if (showSavedOnly && !savedJobIds.some((id) => String(id) === String(j.id))) {
         return false;
       }
+      if (showAppliedOnly && !appliedJobs.some((a) => String(a.jobId) === String(j.id))) {
+        return false;
+      }
 
       if (aiFilterActive && aiFilteredJobIds && !aiFilteredJobIds.some((id) => String(id) === String(j.id))) {
         return false;
@@ -625,6 +656,26 @@ ${rows}
         phone: applyPhone.trim() || undefined,
         resume_url: applyResumeUrl.trim() || undefined,
         cover_letter: applyCoverLetter.trim() || undefined,
+      });
+      const record = {
+        jobId: applyingJob.id,
+        title: applyingJob.title,
+        company_name: applyingJob.company_name,
+        salary_range: applyingJob.salary_range,
+        location: applyingJob.location,
+        appliedAt: new Date().toLocaleString("vi-VN"),
+        status: "Đã nộp hồ sơ",
+        resume_url: applyResumeUrl.trim() || ""
+      };
+      setAppliedJobs((prev) => {
+        const filtered = prev.filter((item) => String(item.jobId) !== String(applyingJob.id));
+        const next = [record, ...filtered];
+        try {
+          localStorage.setItem(appliedJobsStorageKey, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
       });
       addToast(`Đã nộp hồ sơ ứng tuyển vị trí "${applyingJob.title}" tại ${applyingJob.company_name}! Chúc bạn may mắn 🚀`, "success");
       setApplyingJob(null);
@@ -797,7 +848,10 @@ ${rows}
 
           <button
             type="button"
-            onClick={() => setShowSavedOnly(!showSavedOnly)}
+            onClick={() => {
+              setShowSavedOnly(!showSavedOnly);
+              if (!showSavedOnly) setShowAppliedOnly(false);
+            }}
             className={`btn btn-sm rounded-xl font-bold transition-all w-full sm:w-auto shrink-0 ${
               showSavedOnly
                 ? "btn-primary text-white shadow-xs"
@@ -807,6 +861,25 @@ ${rows}
           >
             <span>🔖</span>
             <span>Đã lưu ({savedJobIds.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              requireAuth(() => {
+                setShowAppliedOnly((prev) => !prev);
+                if (!showAppliedOnly) setShowSavedOnly(false);
+              }, "Vui lòng đăng nhập để xem danh sách nơi đã ứng tuyển!");
+            }}
+            className={`btn btn-sm rounded-xl font-bold transition-all w-full sm:w-auto shrink-0 ${
+              showAppliedOnly
+                ? "btn-success text-white shadow-xs"
+                : "btn-outline border-base-300 text-base-content/80 hover:bg-base-200"
+            }`}
+            title="Xem danh sách các công việc bạn đã nộp hồ sơ ứng tuyển"
+          >
+            <span>📋</span>
+            <span>Đã ứng tuyển ({currentUser ? appliedJobs.length : 0})</span>
           </button>
 
           {isAdmin && savedJobIds.length > 0 && (
@@ -962,10 +1035,13 @@ ${rows}
                   Xóa từ khóa &quot;{searchTerm}&quot;
                 </button>
               )}
-              {showSavedOnly && (
+              {(showSavedOnly || showAppliedOnly) && (
                 <button
                   type="button"
-                  onClick={() => setShowSavedOnly(false)}
+                  onClick={() => {
+                    setShowSavedOnly(false);
+                    setShowAppliedOnly(false);
+                  }}
                   className="btn btn-sm btn-primary text-white font-bold rounded-xl"
                 >
                   Xem tất cả việc làm
@@ -1008,6 +1084,14 @@ ${rows}
                   <span className="badge badge-ghost text-xs font-semibold capitalize">
                     {job.work_type}
                   </span>
+                  {(() => {
+                    const appliedRecord = currentUser && appliedJobs.find((a) => String(a.jobId) === String(job.id));
+                    return appliedRecord ? (
+                      <span className="badge badge-success text-white font-bold text-xs gap-1" title={`Ứng tuyển lúc: ${appliedRecord.appliedAt}`}>
+                        ✅ Đã ứng tuyển ({appliedRecord.appliedAt})
+                      </span>
+                    ) : null;
+                  })()}
                   {job.is_google_source && (
                     <span className="badge badge-info text-white font-bold text-[10px] gap-1">
                       🌐 Tìm từ Google

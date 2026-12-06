@@ -1,7 +1,42 @@
 import { useAuth } from "../context/AuthContext";
 import { useState, useEffect } from "react";
 import { useToast } from "../context/ToastContext";
+import { Rocket, BookOpen, ShieldCheck, MessageSquare, Award, Trophy, Flame, Star, Zap } from "lucide-react";
 import api from "../services/api";
+
+const BADGE_ICON_MAP = {
+  Rocket: { Icon: Rocket, bg: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30" },
+  BookOpen: { Icon: BookOpen, bg: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30" },
+  ShieldCheck: { Icon: ShieldCheck, bg: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30" },
+  MessageSquare: { Icon: MessageSquare, bg: "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30" },
+  Award: { Icon: Award, bg: "bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30" },
+  Trophy: { Icon: Trophy, bg: "bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 border-yellow-500/30" },
+  Flame: { Icon: Flame, bg: "bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30" },
+  Star: { Icon: Star, bg: "bg-amber-500/15 text-amber-500 border-amber-500/30" },
+  Zap: { Icon: Zap, bg: "bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-500/30" },
+};
+
+function BadgeIconView({ icon, size = "md" }) {
+  const entry = icon ? BADGE_ICON_MAP[icon] : null;
+  const boxClass = size === "lg"
+    ? "w-20 h-20 rounded-3xl border-2 flex items-center justify-center shadow-inner"
+    : "w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-2xs";
+  const iconClass = size === "lg" ? "w-9 h-9" : "w-5 h-5";
+
+  if (entry) {
+    const { Icon, bg } = entry;
+    return (
+      <div className={`${boxClass} ${bg}`}>
+        <Icon className={iconClass} />
+      </div>
+    );
+  }
+  return (
+    <div className={`${boxClass} bg-primary/10 text-primary border-primary/20 ${size === "lg" ? "text-4xl" : "text-2xl"}`}>
+      {icon || <Award className={iconClass} />}
+    </div>
+  );
+}
 
 const DEFAULT_LEADERBOARD = [
   { rank: 1, user_id: 1, name: "Nguyễn Văn Tuấn", username: "tuan_techlead", avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150", reputation_points: 1250, badges_count: 5, posts_count: 24 },
@@ -413,9 +448,7 @@ export default function LeaderboardPage({ onNavigate }) {
                   className="p-3.5 rounded-xl border border-base-300 bg-base-200/30 flex items-start gap-3 hover:border-primary/40 hover:bg-base-200/60 cursor-pointer transition-all hover:scale-[1.01]"
                   title="Nhấp để xem chi tiết & điều kiện nhận huy hiệu"
                 >
-                  <div className="text-2xl p-2 rounded-xl bg-base-100 border border-base-300 shadow-2xs">
-                    {badge.icon || "🎖️"}
-                  </div>
+                  <BadgeIconView icon={badge.icon} size="md" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-bold text-sm text-base-content break-words">{badge.name}</p>
@@ -454,8 +487,8 @@ export default function LeaderboardPage({ onNavigate }) {
           }}
         >
           <div className="modal-box max-w-md max-h-[90vh] overflow-y-auto rounded-3xl p-6 bg-base-100 border border-base-300 shadow-2xl text-center">
-            <div className="w-20 h-20 mx-auto rounded-3xl bg-primary/10 border-2 border-primary/30 flex items-center justify-center text-4xl mb-4 shadow-inner">
-              {selectedBadge.icon || "🎖️"}
+            <div className="flex justify-center mb-4">
+              <BadgeIconView icon={selectedBadge.icon} size="lg" />
             </div>
             <span className="badge badge-primary badge-sm text-white font-bold uppercase mb-2">
               Huy hiệu thành tựu

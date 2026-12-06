@@ -76,15 +76,42 @@ export default function QuizPage({ params = {}, onNavigate }) {
   }, [cleanCourseId, cleanPostId, title]);
 
   // Quiz History Modal States
+  const quizHistoryStorageKey = `it_blog_quiz_history_${currentUser?.id || "guest"}`;
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [quizHistory, setQuizHistory] = useState(() => {
     try {
-      const raw = localStorage.getItem("it_blog_quiz_history");
+      const raw = localStorage.getItem(`it_blog_quiz_history_${currentUser?.id || "guest"}`) || localStorage.getItem("it_blog_quiz_history");
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
     }
   });
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        const raw = localStorage.getItem(quizHistoryStorageKey) || (currentUser?.id ? null : localStorage.getItem("it_blog_quiz_history"));
+        setQuizHistory(raw ? JSON.parse(raw) : []);
+      } catch {
+        setQuizHistory([]);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [quizHistoryStorageKey, currentUser?.id]);
+
+  const getLatestQuizResult = ({ postId: pId, topicId: tId, title: qTitle } = {}) => {
+    if (!quizHistory || quizHistory.length === 0) return null;
+    return quizHistory.find((item) => {
+      if (pId != null && item.postId != null && Number(item.postId) === Number(pId)) return true;
+      if (tId && item.topicId && item.topicId === tId && item.postId == null) return true;
+      if (qTitle && item.topic && item.topic.trim().toLowerCase() === qTitle.trim().toLowerCase()) return true;
+      return false;
+    }) || null;
+  };
 
   // AI Quiz Generator States
   // Manual Quiz Creation Modal States
@@ -444,6 +471,9 @@ export default function QuizPage({ params = {}, onNavigate }) {
     const activeTopicObj = topics.find((t) => t.id === selectedTopic);
     const newRecord = {
       id: Date.now(),
+      postId: effectivePostId || null,
+      courseId: effectiveCourseId || null,
+      topicId: selectedTopic || null,
       topic: effectiveTitle || title || activeTopicObj?.title || "Kiến thức IT",
       score: calculatedScore,
       total: questions.length,
@@ -453,9 +483,9 @@ export default function QuizPage({ params = {}, onNavigate }) {
     };
 
     setQuizHistory((prev) => {
-      const next = [newRecord, ...prev].slice(0, 20);
+      const next = [newRecord, ...prev].slice(0, 30);
       try {
-        localStorage.setItem("it_blog_quiz_history", JSON.stringify(next));
+        localStorage.setItem(quizHistoryStorageKey, JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -889,7 +919,9 @@ export default function QuizPage({ params = {}, onNavigate }) {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {postQuizzes.map((pq) => (
+                {postQuizzes.map((pq) => {
+                  const attempt = getLatestQuizResult({ postId: pq.post_id, title: pq.title });
+                  return (
                   <div
                     key={pq.post_id}
                     className="p-5 rounded-3xl border border-base-300 bg-base-100 hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between gap-4 group"
@@ -899,9 +931,16 @@ export default function QuizPage({ params = {}, onNavigate }) {
                         <span className="badge badge-sm badge-outline text-primary font-bold">
                           {pq.category_name || "Kiến thức"}
                         </span>
-                        <span className="badge badge-neutral text-white font-bold text-xs">
-                          {pq.question_count} câu trắc nghiệm
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {attempt && (
+                            <span className={`badge badge-sm font-bold text-white ${attempt.percentage >= 80 ? "badge-success" : attempt.percentage >= 50 ? "badge-warning text-amber-950" : "badge-error"}`}>
+                              ✅ {attempt.score}/{attempt.total} ({attempt.percentage}%)
+                            </span>
+                          )}
+                          <span className="badge badge-neutral text-white font-bold text-xs">
+                            {pq.question_count} câu trắc nghiệm
+                          </span>
+                        </div>
                       </div>
                       <h3 className="font-extrabold text-base text-base-content group-hover:text-primary transition-colors line-clamp-2">
                         {pq.title}
@@ -915,19 +954,20 @@ export default function QuizPage({ params = {}, onNavigate }) {
 
                     <div className="pt-3 border-t border-base-200 flex items-center justify-between">
                       <span className="text-[11px] text-base-content/50 font-medium">
-                        ⏱️ ~10 phút • Đề cố định
+                        {attempt ? `Lần gần nhất: ${attempt.date}` : "⏱️ ~10 phút • Đề cố định"}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleStartPostExam(pq)}
                         className="btn btn-sm btn-primary text-white rounded-xl font-bold gap-1 shadow-xs hover:scale-105 transition-transform"
                       >
-                        <span>Làm bài ngay</span>
+                        <span>{attempt ? "Làm lại" : "Làm bài ngay"}</span>
                         <span>→</span>
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -949,7 +989,9 @@ export default function QuizPage({ params = {}, onNavigate }) {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {aiQuizzes.map((aq) => (
+                {aiQuizzes.map((aq) => {
+                  const attempt = getLatestQuizResult({ title: aq.title });
+                  return (
                   <div
                     key={aq.id}
                     className="p-5 rounded-3xl border border-purple-500/20 bg-gradient-to-br from-purple-500/5 via-base-100 to-base-100 hover:border-purple-500/50 hover:shadow-md transition-all flex flex-col justify-between gap-4 group"
@@ -959,9 +1001,16 @@ export default function QuizPage({ params = {}, onNavigate }) {
                         <span className="badge badge-sm badge-outline text-purple-600 border-purple-500/40 font-bold">
                           ⚡ AI Gemini
                         </span>
-                        <span className="badge badge-secondary text-white font-bold text-xs">
-                          {aq.question_count} câu trong kho
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {attempt && (
+                            <span className={`badge badge-sm font-bold text-white ${attempt.percentage >= 80 ? "badge-success" : attempt.percentage >= 50 ? "badge-warning text-amber-950" : "badge-error"}`}>
+                              ✅ {attempt.score}/{attempt.total} ({attempt.percentage}%)
+                            </span>
+                          )}
+                          <span className="badge badge-secondary text-white font-bold text-xs">
+                            {aq.question_count} câu trong kho
+                          </span>
+                        </div>
                       </div>
                       <h3 className="font-extrabold text-base text-base-content group-hover:text-purple-600 transition-colors line-clamp-2">
                         {aq.title}
@@ -975,19 +1024,20 @@ export default function QuizPage({ params = {}, onNavigate }) {
 
                     <div className="pt-3 border-t border-base-200 flex items-center justify-between">
                       <span className="text-[11px] text-base-content/50 font-medium">
-                        ⏱️ ~10 phút • Đề AI thông minh
+                        {attempt ? `Lần gần nhất: ${attempt.date}` : "⏱️ ~10 phút • Đề AI thông minh"}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleStartAiExam(aq)}
                         className="btn btn-sm btn-secondary text-white rounded-xl font-bold gap-1 shadow-xs hover:scale-105 transition-transform"
                       >
-                        <span>Làm bài ngay</span>
+                        <span>{attempt ? "Làm lại" : "Làm bài ngay"}</span>
                         <span>→</span>
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1007,6 +1057,7 @@ export default function QuizPage({ params = {}, onNavigate }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-4">
               {topics.map((top) => {
                 const isSelected = selectedTopic === top.id;
+                const topicAttempt = getLatestQuizResult({ topicId: top.id, title: top.title });
                 return (
                   <div
                     key={top.id}
@@ -1041,9 +1092,15 @@ export default function QuizPage({ params = {}, onNavigate }) {
                       </p>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-base-200 flex items-center justify-between">
+                    <div className="mt-4 pt-3 border-t border-base-200 flex items-center justify-between gap-2">
                       <span className="text-[11px] text-base-content/50 font-medium">
-                        {selectedCount === "all" ? "Thi tất cả " + top.question_count + " câu" : "Ôn " + selectedCount + " câu ngẫu nhiên"}
+                        {topicAttempt ? (
+                          <span className={`font-bold ${topicAttempt.percentage >= 80 ? "text-success" : topicAttempt.percentage >= 50 ? "text-warning" : "text-error"}`}>
+                            ✅ Đã làm: {topicAttempt.score}/{topicAttempt.total} ({topicAttempt.percentage}%)
+                          </span>
+                        ) : (
+                          selectedCount === "all" ? "Thi tất cả " + top.question_count + " câu" : "Ôn " + selectedCount + " câu ngẫu nhiên"
+                        )}
                       </span>
                       <button
                         type="button"
@@ -1055,7 +1112,7 @@ export default function QuizPage({ params = {}, onNavigate }) {
                           isSelected ? "btn-primary text-white" : "btn-outline btn-primary"
                         )}
                       >
-                        <span>Vào thi</span>
+                        <span>{topicAttempt ? "Làm lại" : "Vào thi"}</span>
                         <span>→</span>
                       </button>
                     </div>
@@ -2029,6 +2086,7 @@ export default function QuizPage({ params = {}, onNavigate }) {
                   onClick={() => {
                     setQuizHistory([]);
                     try {
+                      localStorage.removeItem(quizHistoryStorageKey);
                       localStorage.removeItem("it_blog_quiz_history");
                     } catch {
                       // ignore
