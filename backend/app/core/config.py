@@ -105,6 +105,10 @@ class Settings(BaseSettings):
     FIRST_SUPERUSER_EMAIL: str = "admin@itblog.dev"
     FIRST_SUPERUSER_USERNAME: str = "admin"
     FIRST_SUPERUSER_PASSWORD: str = "AdminPassword123!"
+    DEFAULT_USER_EMAIL: str = "hoang.dev@itblog.vn"
+    DEFAULT_USER_USERNAME: str = "hoang_dev"
+    DEFAULT_USER_PASSWORD: str = "DevPassword123!"
+    DEFAULT_USER_NAME: str = "Nguyễn Văn Hoàng"
 
     # Gmail SMTP / Email Settings
     SMTP_HOST: str = "smtp.gmail.com"
@@ -120,13 +124,13 @@ class Settings(BaseSettings):
     GEMINI_API_KEYS: Union[List[str], str] = []
     GEMINI_API_KEY: Optional[str] = None
     GEMINI_MODEL: str = "gemini-3.1-flash-lite"
-    # OAuth 2.0 Credentials (Google, GitHub, Facebook)
+    # OAuth 2.0 Credentials
     GOOGLE_CLIENT_ID: Optional[str] = None
     GOOGLE_CLIENT_SECRET: Optional[str] = None
-    GITHUB_CLIENT_ID: Optional[str] = None
-    GITHUB_CLIENT_SECRET: Optional[str] = None
     FACEBOOK_APP_ID: Optional[str] = None
     FACEBOOK_APP_SECRET: Optional[str] = None
+    GOOGLE_REDIRECT_URI: str = "http://localhost:8000/auth/google/callback"
+    GIPHY_API_KEY: Optional[str] = None
     FRONTEND_URL: str = "http://localhost:5173"
 
     @field_validator("GOOGLE_CLIENT_ID", mode="before")

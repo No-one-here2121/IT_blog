@@ -9,18 +9,93 @@ import DeveloperAdCard from "../components/DeveloperAdCard";
 import { BrandIcon } from "../components/icons";
 import { Compass, HelpCircle, Share2, ArrowUp, Sparkles, Clock, Eye } from "../components/icons";
 
-const DEV_GIFS = [
-  { name: "Mind Blown 🤯", url: "https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif" },
-  { name: "LGTM / Approved 👍", url: "https://media.giphy.com/media/l41lI4bYmcsPJX9Go/giphy.gif" },
-  { name: "Hacking / Coding 💻", url: "https://media.giphy.com/media/unQ3IJU2RG7DO/giphy.gif" },
-  { name: "Bug in Production 🐛", url: "https://media.giphy.com/media/13HgwGsXF0aiGY/giphy.gif" },
-  { name: "It Works! 🎉", url: "https://media.giphy.com/media/artj92V8o75VPL7AeQ/giphy.gif" },
-  { name: "Coffee Break ☕", url: "https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.gif" },
-  { name: "This is Fine 🔥", url: "https://media.giphy.com/media/9M5jK4GXmD5o1irGrF/giphy.gif" },
-  { name: "Thank You / Respect 🙏", url: "https://media.giphy.com/media/osAcIGJnye079MRbiG/giphy.gif" },
-  { name: "Facepalm 🤦", url: "https://media.giphy.com/media/XsUtdIeJ0MWMo/giphy.gif" },
-  { name: "Dancing Dev 🕺", url: "https://media.giphy.com/media/blSTtZehjAZ8I/giphy.gif" },
-];
+function GifPicker({ isOpen, query, onQueryChange, gifs, loading, error, onClose, onSelect, compact = false }) {
+  if (!isOpen) return null;
+  const searchTerm = query.trim();
+  const visibleGifs = searchTerm.length === 1 ? [] : gifs;
+  return (
+    <div className="mt-2 p-3 bg-base-100 rounded-2xl border border-base-300 shadow-xl space-y-2 animate-fade-in z-20">
+      <div className="flex items-center justify-between pb-1 border-b border-base-200">
+        <span className="text-xs font-bold text-base-content">Tìm GIF trên GIPHY</span>
+        <button type="button" onClick={onClose} className="btn btn-xs btn-circle btn-ghost" aria-label="Đóng">
+          ✕
+        </button>
+      </div>
+      <input
+        value={query}
+        onChange={(event) => onQueryChange(event.target.value)}
+        placeholder="Nhập từ khóa, ví dụ: coding, thanks..."
+        className="input input-sm input-bordered w-full"
+        maxLength={100}
+      />
+      {loading && searchTerm.length !== 1 && <p className="text-xs text-base-content/60">Đang tìm GIF...</p>}
+      {error && searchTerm.length !== 1 && <p className="text-xs text-error">{error}</p>}
+      {!loading && !error && query.trim().length === 0 && gifs.length === 0 && (
+        <p className="text-xs text-base-content/60">Chưa có GIF phổ biến.</p>
+      )}
+      {searchTerm.length === 1 && (
+        <p className="text-xs text-base-content/60">Nhập ít nhất 2 ký tự để tìm GIF.</p>
+      )}
+      {!loading && !error && query.trim().length >= 2 && gifs.length === 0 && (
+        <p className="text-xs text-base-content/60">Không tìm thấy GIF phù hợp.</p>
+      )}
+      <div className={`grid grid-cols-2 sm:grid-cols-5 gap-2 ${compact ? "max-h-40" : "max-h-48"} overflow-y-auto p-1`}>
+        {visibleGifs.map((gif) => (
+          <button
+            type="button"
+            key={gif.id}
+            onClick={() => onSelect(gif.url)}
+            className="group relative rounded-lg overflow-hidden border border-base-300 hover:border-primary hover:scale-[1.02] transition-all bg-base-200"
+            title={gif.title}
+          >
+            <img src={gif.url} alt={gif.title} className={`w-full ${compact ? "h-16" : "h-20"} object-cover`} loading="lazy" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CommentCodeBlock({ language, code, onAnalyze, analysis, analyzing }) {
+  return (
+    <div className="my-3 overflow-hidden rounded-xl border border-slate-700 bg-[#0d1117] text-slate-100">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-700 bg-slate-800/90 px-3 py-2">
+        <span className="font-mono text-[11px] font-bold uppercase text-slate-300">{language || "code"}</span>
+        <button
+          type="button"
+          onClick={() => onAnalyze(code, language || "text")}
+          disabled={analyzing}
+          className="btn btn-xs btn-ghost gap-1 text-sky-300 hover:bg-sky-950/40 hover:text-sky-200"
+          title="Chỉ gửi đoạn code trong khung này để AI phân tích"
+        >
+          {analyzing ? <span className="loading loading-spinner loading-xs" /> : <span>✨</span>}
+          {analyzing ? "Đang phân tích..." : "AI phân tích code"}
+        </button>
+      </div>
+      <pre className="max-w-full overflow-x-auto p-3 text-xs leading-relaxed">
+        <code>{code}</code>
+      </pre>
+      {analysis && (
+        <div className="space-y-2 border-t border-slate-700 bg-slate-900/80 p-3 text-xs">
+          <p className="whitespace-pre-wrap leading-relaxed text-slate-200">{analysis.explanation}</p>
+          {analysis.key_takeaways?.length > 0 && (
+            <ul className="list-disc space-y-1 pl-5 text-slate-300">
+              {analysis.key_takeaways.map((item, index) => <li key={index}>{item}</li>)}
+            </ul>
+          )}
+          {analysis.improved_code && analysis.improved_code !== code && (
+            <details className="rounded-lg border border-slate-700 bg-[#0d1117] p-2">
+              <summary className="cursor-pointer font-semibold text-sky-300">Gợi ý mã nguồn</summary>
+              <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap text-slate-200">
+                <code>{analysis.improved_code}</code>
+              </pre>
+            </details>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function PostDetailPage({ postId, params = {}, onNavigate, onEditPost }) {
   const { currentUser, requireAuth, toggleFollow, isAdmin, isModerator } = useAuth();
@@ -29,14 +104,23 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
   const canModerate = Boolean(isAdmin || isModerator || currentUser?.role === "admin" || currentUser?.role === "moderator");
 
   const [commentText, setCommentText] = useState("");
+  const [commentCodeLanguage, setCommentCodeLanguage] = useState("javascript");
+  const [commentCodeAnalyses, setCommentCodeAnalyses] = useState({});
+  const [analyzingCommentCode, setAnalyzingCommentCode] = useState(null);
   const [commentSearch, setCommentSearch] = useState("");
   const [commentImage, setCommentImage] = useState(null);
   const [showGifPicker, setShowGifPicker] = useState(false);
+  const [gifQuery, setGifQuery] = useState("");
+  const [gifResults, setGifResults] = useState([]);
+  const [gifLoading, setGifLoading] = useState(false);
+  const [gifError, setGifError] = useState("");
   const commentFileRef = useRef(null);
+  const commentInputRef = useRef(null);
 
   const [replyImage, setReplyImage] = useState(null);
   const [showReplyGifPicker, setShowReplyGifPicker] = useState(false);
   const replyFileRef = useRef(null);
+  const replyInputRef = useRef(null);
 
   const [lightboxImage, setLightboxImage] = useState(null);
 
@@ -68,19 +152,26 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
     try {
       const res = await api.comments.list(postId);
       const items = res?.items || (Array.isArray(res) ? res : []);
-      const formatted = items.map((c) => ({
-        id: String(c.id),
-        userId: String(c.author?.id || c.user_id || c.user?.id || "unknown"),
-        userName: c.author?.name || c.author?.username || c.user?.name || c.user?.username || "Thành viên IT",
-        userAvatar: c.author?.avatar || c.user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(c.author?.username || c.author?.name || c.user_id || "dev")}`,
-        content: c.content || c.text || "",
-        parentId: c.parent_id ? String(c.parent_id) : null,
-        parent_id: c.parent_id ? String(c.parent_id) : null,
-        likes_count: c.likes_count || 0,
-        isPinned: Boolean(c.is_pinned),
-        isAccepted: Boolean(c.is_accepted_answer),
-        createdAt: c.created_at || new Date().toISOString()
-      }));
+      const flattenComment = (c, parentId = null) => {
+        const current = {
+          id: String(c.id),
+          userId: String(c.author?.id || c.user_id || c.user?.id || "unknown"),
+          userName: c.author?.name || c.author?.username || c.user?.name || c.user?.username || "Thành viên IT",
+          userAvatar: c.author?.avatar || c.user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(c.author?.username || c.author?.name || c.user_id || "dev")}`,
+          content: c.content || c.text || "",
+          parentId: c.parent_id ? String(c.parent_id) : (parentId ? String(parentId) : null),
+          parent_id: c.parent_id ? String(c.parent_id) : (parentId ? String(parentId) : null),
+          likes_count: c.likes_count || 0,
+          isPinned: Boolean(c.is_pinned),
+          isAccepted: Boolean(c.is_accepted_answer),
+          createdAt: c.created_at || new Date().toISOString()
+        };
+        const replies = Array.isArray(c.replies)
+          ? c.replies.flatMap((reply) => flattenComment(reply, c.id))
+          : [];
+        return [current, ...replies];
+      };
+      const formatted = items.flatMap((c) => flattenComment(c));
       setCommentsList(formatted);
     } catch (e) {
       console.warn("Could not load comments from API:", e);
@@ -101,6 +192,32 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
         });
     }
   }, [postId, refreshComments]);
+
+  useEffect(() => {
+    if (!showGifPicker && !showReplyGifPicker) return undefined;
+    if (gifQuery.trim().length === 1) return undefined;
+    let active = true;
+    const timerId = window.setTimeout(() => {
+      setGifLoading(true);
+      setGifError("");
+      api.media.searchGifs(gifQuery.trim())
+        .then((response) => {
+          if (active) setGifResults(response?.items || []);
+        })
+        .catch((error) => {
+          if (!active) return;
+          setGifResults([]);
+          setGifError(error?.message || "Không thể tìm GIF lúc này.");
+        })
+        .finally(() => {
+          if (active) setGifLoading(false);
+        });
+    }, 350);
+    return () => {
+      active = false;
+      window.clearTimeout(timerId);
+    };
+  }, [gifQuery, showGifPicker, showReplyGifPicker]);
 
   const post = useMemo(() => {
     // Ưu tiên dữ liệu tươi từ DB (directPost) thay vì cache localStorage cũ,
@@ -762,6 +879,7 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
 
   const handleCommentFileChange = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     try {
       const res = await api.uploads.uploadImage(file);
@@ -770,19 +888,15 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
         addToast("Đã tải ảnh lên bình luận thành công! 🖼️", "success");
         return;
       }
-    } catch {
-      // fallback data url
+      throw new Error("Máy chủ không trả về đường dẫn ảnh.");
+    } catch (error) {
+      addToast(error?.message || "Không thể tải ảnh lên máy chủ.", "error");
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setCommentImage(reader.result);
-      addToast("Đã đính kèm ảnh thành công! 🖼️", "success");
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleReplyFileChange = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     try {
       const res = await api.uploads.uploadImage(file);
@@ -791,15 +905,10 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
         addToast("Đã tải ảnh lên phản hồi thành công! 🖼️", "success");
         return;
       }
-    } catch {
-      // fallback
+      throw new Error("Máy chủ không trả về đường dẫn ảnh.");
+    } catch (error) {
+      addToast(error?.message || "Không thể tải ảnh lên máy chủ.", "error");
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setReplyImage(reader.result);
-      addToast("Đã đính kèm ảnh vào phản hồi! 🖼️", "success");
-    };
-    reader.readAsDataURL(file);
   };
 
   // Xử lý Gửi bình luận (Hỗ trợ Text + Ảnh + GIF)
@@ -834,7 +943,6 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
           createdAt: new Date().toISOString()
         };
         setCommentsList((prev) => [...prev, optimisticComment]);
-        addToast("Đã gửi bình luận thành công! 💬", "success");
 
         try {
           const res = await api.comments.create(post.id, { content: finalContent });
@@ -842,14 +950,78 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
             setCommentsList((prev) =>
               prev.map((c) => (c.id === tempId ? { ...c, id: String(res.id) } : c))
             );
+            addToast("Đã gửi bình luận thành công! 💬", "success");
+          } else {
+            setCommentsList((prev) => prev.filter((c) => c.id !== tempId));
+            addToast("Không thể gửi bình luận.", "error");
           }
           refreshComments();
         } catch (err) {
           console.warn("Lỗi gửi bình luận API:", err);
+          setCommentsList((prev) => prev.filter((c) => c.id !== tempId));
+          addToast(err?.message || "Không thể gửi bình luận.", "error");
         }
       },
       "Vui lòng đăng nhập để gửi bình luận!"
     );
+  };
+
+  const insertCodeBlockAtCursor = (value, setValue, inputRef) => {
+    const textarea = inputRef.current;
+    const source = value || "";
+    const start = textarea?.selectionStart ?? source.length;
+    const end = textarea?.selectionEnd ?? source.length;
+    const selected = source.slice(start, end);
+    const code = selected || "Dán code ở đây";
+    const before = source.slice(0, start);
+    const after = source.slice(end);
+    const leading = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+    const trailing = after && !after.startsWith("\n") ? "\n\n" : "";
+    const opening = `\`\`\`${commentCodeLanguage}\n`;
+    const block = `${opening}${code}\n\`\`\``;
+    const next = `${before}${leading}${block}${trailing}${after}`;
+    setValue(next);
+
+    const selectionStart = before.length + leading.length + opening.length;
+    requestAnimationFrame(() => {
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(selectionStart, selectionStart + code.length);
+    });
+  };
+
+  const insertCommentCodeBlock = () =>
+    insertCodeBlockAtCursor(commentText, setCommentText, commentInputRef);
+
+  const insertReplyCodeBlock = () =>
+    insertCodeBlockAtCursor(replyText, setReplyText, replyInputRef);
+
+  const analyzeCommentCode = async (code, language) => {
+    const normalizedLanguage = String(language || "text").toLowerCase().slice(0, 40);
+    const codeKey = `${normalizedLanguage}::${code}`;
+    if (!code.trim()) {
+      addToast("Khối code đang trống.", "warning");
+      return;
+    }
+    if (code.length > 12000) {
+      addToast("Đoạn code quá dài để phân tích (tối đa 12.000 ký tự).", "warning");
+      return;
+    }
+    if (analyzingCommentCode === codeKey) return;
+
+    setAnalyzingCommentCode(codeKey);
+    try {
+      const result = await api.ai.explainCode({
+        code_snippet: code,
+        language: normalizedLanguage,
+        action: "explain"
+      });
+      setCommentCodeAnalyses((current) => ({ ...current, [codeKey]: result }));
+    } catch (error) {
+      addToast(error?.message || "Không thể phân tích đoạn code.", "error");
+    } finally {
+      setAnalyzingCommentCode((current) => current === codeKey ? null : current);
+    }
   };
 
   // Xử lý Gửi phản hồi (Reply)
@@ -881,7 +1053,6 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
         createdAt: new Date().toISOString()
       };
       setCommentsList((prev) => [...prev, optimisticReply]);
-      addToast("Đã gửi phản hồi bình luận! 💬", "success");
 
       try {
         const res = await api.comments.create(post.id, {
@@ -892,10 +1063,16 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
           setCommentsList((prev) =>
             prev.map((c) => (c.id === tempId ? { ...c, id: String(res.id) } : c))
           );
+          addToast("Đã gửi phản hồi bình luận! 💬", "success");
+        } else {
+          setCommentsList((prev) => prev.filter((c) => c.id !== tempId));
+          addToast("Không thể gửi phản hồi bình luận.", "error");
         }
         refreshComments();
       } catch (err) {
         console.warn("Lỗi gửi phản hồi:", err);
+        setCommentsList((prev) => prev.filter((c) => c.id !== tempId));
+        addToast(err?.message || "Không thể gửi phản hồi bình luận.", "error");
       }
     }, "Vui lòng đăng nhập để phản hồi bình luận!");
   };
@@ -940,12 +1117,8 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
     }
   };
 
-  // Helper render bình luận có hình ảnh / GIF
-  const renderCommentMedia = (rawContent) => {
-    if (!rawContent) return null;
-    const strContent = typeof rawContent === "string" ? rawContent : String(rawContent || "");
-    if (!strContent) return null;
-
+  const renderCommentText = (strContent) => {
+    if (!strContent.trim()) return null;
     const imgRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
     const images = [];
     let match;
@@ -988,6 +1161,85 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
             ))}
           </div>
         )}
+      </div>
+    );
+  };
+
+  const parseCommentBlocks = (rawContent) => {
+    if (!rawContent) return [];
+    const strContent = typeof rawContent === "string" ? rawContent : String(rawContent || "");
+    const codeBlockRegex = /```([a-zA-Z0-9_+#.-]*)[ \t]*\r?\n([\s\S]*?)```/g;
+    const blocks = [];
+    let lastIndex = 0;
+    let match;
+    while ((match = codeBlockRegex.exec(strContent)) !== null) {
+      if (match.index > lastIndex) {
+        blocks.push({ type: "text", content: strContent.slice(lastIndex, match.index) });
+      }
+      blocks.push({
+        type: "code",
+        language: match[1] || "text",
+        content: match[2].replace(/\r?\n$/, "")
+      });
+      lastIndex = codeBlockRegex.lastIndex;
+    }
+    if (lastIndex < strContent.length) {
+      blocks.push({ type: "text", content: strContent.slice(lastIndex) });
+    }
+    return blocks;
+  };
+
+  // Helper render bình luận có hình ảnh, GIF và code block.
+  const renderCommentMedia = (rawContent) => {
+    if (!rawContent) return null;
+    const strContent = typeof rawContent === "string" ? rawContent : String(rawContent || "");
+    const blocks = parseCommentBlocks(strContent);
+    if (blocks.length === 0) return renderCommentText(strContent);
+
+    return (
+      <div className="space-y-2">
+        {blocks.map((block, index) => {
+          if (block.type === "text") {
+            return <div key={`text-${index}`}>{renderCommentText(block.content)}</div>;
+          }
+          const codeKey = `${block.language.toLowerCase()}::${block.content}`;
+          return (
+            <CommentCodeBlock
+              key={`code-${index}`}
+              language={block.language}
+              code={block.content}
+              onAnalyze={analyzeCommentCode}
+              analysis={commentCodeAnalyses[codeKey]}
+              analyzing={analyzingCommentCode === codeKey}
+            />
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderCommentCodePreview = (rawContent) => {
+    const codeBlocks = parseCommentBlocks(rawContent).filter((block) => block.type === "code");
+    if (codeBlocks.length === 0) return null;
+
+    return (
+      <div className="mt-2 rounded-xl border border-primary/20 bg-base-100/70 p-3">
+        <p className="mb-2 text-[11px] font-semibold text-base-content/60">Xem trước khung code</p>
+        <div className="space-y-2">
+          {codeBlocks.map((block, index) => {
+            const codeKey = `${block.language.toLowerCase()}::${block.content}`;
+            return (
+              <CommentCodeBlock
+                key={`preview-code-${index}`}
+                language={block.language}
+                code={block.content}
+                onAnalyze={analyzeCommentCode}
+                analysis={commentCodeAnalyses[codeKey]}
+                analyzing={analyzingCommentCode === codeKey}
+              />
+            );
+          })}
+        </div>
       </div>
     );
   };
@@ -2342,6 +2594,7 @@ tags: [${(post.tags || []).map((t) => `"${t}"`).join(", ")}]
           />
           <div className="relative">
             <textarea
+              ref={commentInputRef}
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               placeholder={
@@ -2353,6 +2606,7 @@ tags: [${(post.tags || []).map((t) => `"${t}"`).join(", ")}]
               className="textarea textarea-bordered w-full text-sm focus:textarea-primary transition-all p-3 rounded-xl"
               required={!commentImage}
             />
+            {renderCommentCodePreview(commentText)}
 
             {/* Preview ảnh hoặc GIF đã chọn */}
             {commentImage && (
@@ -2369,44 +2623,42 @@ tags: [${(post.tags || []).map((t) => `"${t}"`).join(", ")}]
               </div>
             )}
 
-            {/* GIF Picker Dropdown */}
-            {showGifPicker && (
-              <div className="mt-2 p-3 bg-base-100 rounded-2xl border border-base-300 shadow-xl space-y-2 animate-fade-in z-20">
-                <div className="flex items-center justify-between pb-1 border-b border-base-200">
-                  <span className="text-xs font-bold text-base-content flex items-center gap-1.5">
-                    <span>🎭</span>
-                    <span>Chọn GIF Lập Trình & Phản Hồi</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowGifPicker(false)}
-                    className="btn btn-xs btn-circle btn-ghost"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 max-h-48 overflow-y-auto p-1">
-                  {DEV_GIFS.map((g, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => {
-                        setCommentImage(g.url);
-                        setShowGifPicker(false);
-                      }}
-                      className="cursor-pointer group relative rounded-lg overflow-hidden border border-base-300 hover:border-primary hover:scale-[1.02] transition-all bg-base-200"
-                    >
-                      <img src={g.url} alt={g.name} className="w-full h-20 object-cover" loading="lazy" />
-                      <div className="absolute inset-x-0 bottom-0 bg-black/70 text-white text-[10px] p-1 text-center truncate">
-                        {g.name}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <GifPicker
+              isOpen={showGifPicker}
+              query={gifQuery}
+              onQueryChange={setGifQuery}
+              gifs={gifResults}
+              loading={gifLoading}
+              error={gifError}
+              onClose={() => setShowGifPicker(false)}
+              onSelect={(url) => {
+                setCommentImage(url);
+                setShowGifPicker(false);
+              }}
+            />
 
             <div className="flex flex-wrap justify-between items-center mt-2.5 gap-2">
               <div className="flex items-center gap-2">
+                <select
+                  value={commentCodeLanguage}
+                  onChange={(e) => setCommentCodeLanguage(e.target.value)}
+                  className="select select-xs select-bordered rounded-lg text-xs"
+                  aria-label="Ngôn ngữ code"
+                  title="Chọn ngôn ngữ code"
+                >
+                  {["javascript", "typescript", "python", "html", "css", "sql", "bash", "text"].map((language) => (
+                    <option key={language} value={language}>{language}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={insertCommentCodeBlock}
+                  className="btn btn-xs btn-outline btn-primary gap-1 rounded-lg text-xs"
+                  title="Chèn khối code có định dạng"
+                >
+                  <span>{"</>"}</span>
+                  <span>Chèn code</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => commentFileRef.current?.click()}
@@ -2430,7 +2682,7 @@ tags: [${(post.tags || []).map((t) => `"${t}"`).join(", ")}]
                   <span>GIF</span>
                 </button>
                 <p className="text-[11px] text-base-content/50 hidden sm:inline">
-                  Hỗ trợ Markdown, chèn ảnh và biểu cảm GIF thảo luận văn minh.
+                  Chỉ đoạn code trong khung được gửi AI khi bạn chủ động bấm phân tích.
                 </p>
               </div>
               <button
@@ -2707,6 +2959,7 @@ tags: [${(post.tags || []).map((t) => `"${t}"`).join(", ")}]
                           onChange={handleReplyFileChange}
                         />
                         <textarea
+                          ref={replyInputRef}
                           value={replyText}
                           onChange={(e) => setReplyText(e.target.value)}
                           placeholder={`Viết phản hồi gửi tới @${comment.userName}...`}
@@ -2715,6 +2968,7 @@ tags: [${(post.tags || []).map((t) => `"${t}"`).join(", ")}]
                           autoFocus
                           required={!replyImage}
                         />
+                        {renderCommentCodePreview(replyText)}
 
                         {/* Preview ảnh phản hồi */}
                         {replyImage && (
@@ -2730,38 +2984,32 @@ tags: [${(post.tags || []).map((t) => `"${t}"`).join(", ")}]
                           </div>
                         )}
 
-                        {/* GIF Picker cho Reply */}
-                        {showReplyGifPicker && (
-                          <div className="p-2.5 bg-base-100 rounded-xl border border-base-300 shadow-lg space-y-1.5 animate-fade-in">
-                            <div className="flex items-center justify-between pb-1 border-b border-base-200">
-                              <span className="text-[11px] font-bold">Chọn GIF phản hồi</span>
-                              <button
-                                type="button"
-                                onClick={() => setShowReplyGifPicker(false)}
-                                className="btn btn-xs btn-circle btn-ghost"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 max-h-40 overflow-y-auto">
-                              {DEV_GIFS.map((g, idx) => (
-                                <div
-                                  key={idx}
-                                  onClick={() => {
-                                    setReplyImage(g.url);
-                                    setShowReplyGifPicker(false);
-                                  }}
-                                  className="cursor-pointer group relative rounded-lg overflow-hidden border border-base-300 hover:border-primary"
-                                >
-                                  <img src={g.url} alt={g.name} className="w-full h-16 object-cover" loading="lazy" />
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
+                        <GifPicker
+                          isOpen={showReplyGifPicker}
+                          query={gifQuery}
+                          onQueryChange={setGifQuery}
+                          gifs={gifResults}
+                          loading={gifLoading}
+                          error={gifError}
+                          onClose={() => setShowReplyGifPicker(false)}
+                          onSelect={(url) => {
+                            setReplyImage(url);
+                            setShowReplyGifPicker(false);
+                          }}
+                          compact
+                        />
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                           <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={insertReplyCodeBlock}
+                              className="btn btn-xs btn-outline btn-primary gap-1 rounded-lg text-[11px]"
+                              title={`Chèn khối code ngôn ngữ ${commentCodeLanguage}`}
+                            >
+                              <span>{"</>"}</span>
+                              <span>Code ({commentCodeLanguage})</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => replyFileRef.current?.click()}

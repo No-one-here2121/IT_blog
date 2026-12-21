@@ -119,7 +119,7 @@ class MessageResponse(BaseModel):
 
 
 class OAuthLoginRequest(BaseModel):
-    provider: str  # google | github | facebook
+    provider: str  # google
     token: Optional[str] = None
     code: Optional[str] = None
     redirect_uri: Optional[str] = None

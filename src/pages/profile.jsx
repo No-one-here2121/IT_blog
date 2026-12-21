@@ -192,6 +192,7 @@ export default function ProfilePage({ onNavigate, onSelectPost, onEditPost, auth
     try {
       const res = await api.uploads.uploadImage(file);
       const uploadedUrl = resolveUploadUrl(res?.url);
+      if (!uploadedUrl) throw new Error("Máy chủ không trả về đường dẫn ảnh.");
       setAvatar(uploadedUrl);
       addToast("Tải ảnh đại diện thành công! Nhấn \"Lưu thay đổi\" để cập nhật hồ sơ.", "success");
     } catch (err) {
@@ -543,11 +544,11 @@ export default function ProfilePage({ onNavigate, onSelectPost, onEditPost, auth
           );
           setPublicUser({
             id: authorId,
-            name: postMatch?.authorName || "Tác giả IT",
+            name: postMatch?.author?.name || postMatch?.authorName || "Tác giả IT",
             username: `dev_${authorId}`,
-            avatar: postMatch?.authorAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${authorId}`,
-            bio: "Chuyên gia đóng góp tri thức và bài viết công nghệ trên nền tảng IT Blog.",
-            role: "user",
+            avatar: postMatch?.author?.avatar || postMatch?.authorAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${authorId}`,
+            bio: postMatch?.author?.bio || "Chuyên gia đóng góp tri thức và bài viết công nghệ trên nền tảng IT Blog.",
+            role: postMatch?.author?.role || "user",
             followers: []
           });
         }
@@ -1214,15 +1215,17 @@ export default function ProfilePage({ onNavigate, onSelectPost, onEditPost, auth
     setIsEditingProfile(!isEditingProfile);
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (uploadingAvatar) {
       addToast("Ảnh đại diện đang được tải lên, vui lòng đợi thêm một chút...", "warning");
       return;
     }
-    updateProfile({ name: name.trim(), bio: bio.trim(), avatar: avatar.trim() });
-    setIsEditingProfile(false);
-    setAvatarPreview("");
+    const success = await updateProfile({ name: name.trim(), bio: bio.trim(), avatar: avatar.trim() });
+    if (success) {
+      setIsEditingProfile(false);
+      setAvatarPreview("");
+    }
   };
 
   const handleDeletePost = (postId) => {

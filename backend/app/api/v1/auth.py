@@ -2,6 +2,7 @@ from typing import Optional
 import re
 import secrets
 import hashlib
+from urllib.parse import urlencode
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request
 from fastapi.responses import RedirectResponse
@@ -506,32 +507,26 @@ def get_oauth_authorize_url(provider: str, redirect_uri: Optional[str] = None, s
     Get the official OAuth authorization URL for Google, GitHub, or Facebook.
     """
     p = provider.lower().strip()
-    cb_url = redirect_uri or ("http://localhost:8000/auth/google/callback" if p == "google" else f"{settings.FRONTEND_URL}/auth/callback")
+    cb_url = redirect_uri or f"{settings.FRONTEND_URL}/auth/callback"
     
     if p == "google":
-        client_id = settings.GOOGLE_CLIENT_ID or "407408718192.apps.googleusercontent.com"
-        auth_url = (
-            f"https://accounts.google.com/o/oauth2/v2/auth"
-            f"?client_id={client_id}"
-            f"&redirect_uri={cb_url}"
-            f"&response_type=code"
-            f"&scope=openid%20email%20profile"
-            f"&access_type=offline"
-            f"&prompt=select_account"
-        )
-        is_cfg = bool(settings.GOOGLE_CLIENT_ID)
-        return OAuthAuthorizeResponse(provider="google", authorize_url=auth_url, is_configured=is_cfg, client_id=settings.GOOGLE_CLIENT_ID)
-
-    elif p == "github":
-        client_id = settings.GITHUB_CLIENT_ID or "Iv1.b507a6f87d4efb63"
-        auth_url = (
-            f"https://github.com/login/oauth/authorize"
-            f"?client_id={client_id}"
-            f"&redirect_uri={cb_url}"
-            f"&scope=user:email"
-        )
-        is_cfg = bool(settings.GITHUB_CLIENT_ID)
-        return OAuthAuthorizeResponse(provider="github", authorize_url=auth_url, is_configured=is_cfg, client_id=settings.GITHUB_CLIENT_ID)
+        if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Google OAuth chưa được cấu hình đầy đủ trên máy chủ."
+            )
+        client_id = settings.GOOGLE_CLIENT_ID
+        callback_uri = redirect_uri or settings.GOOGLE_REDIRECT_URI
+        auth_url = "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
+            "client_id": client_id,
+            "redirect_uri": callback_uri,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "access_type": "offline",
+            "prompt": "select_account",
+            **({"state": state} if state else {})
+        })
+        return OAuthAuthorizeResponse(provider="google", authorize_url=auth_url, is_configured=True, client_id=settings.GOOGLE_CLIENT_ID)
 
     elif p == "facebook":
         client_id = settings.FACEBOOK_APP_ID or "182749502847192"
@@ -547,7 +542,7 @@ def get_oauth_authorize_url(provider: str, redirect_uri: Optional[str] = None, s
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Nhà cung cấp OAuth '{provider}' không được hỗ trợ. Vui lòng chọn google, github, hoặc facebook."
+            detail=f"Nhà cung cấp OAuth '{provider}' không được hỗ trợ."
         )
 
 
@@ -558,82 +553,45 @@ def oauth_login_or_register(
     db: Session = Depends(get_db)
 ):
     """
-    Authenticates or automatically registers a user via Google, GitHub, or Facebook OAuth.
-    Validates token/code or profile payload, secures DB persistence, and returns real JWT tokens.
+    Authenticates or automatically registers a user using a verified Google access or ID token.
     """
     import secrets
     import httpx
 
     p = provider.lower().strip()
-    if p not in ["google", "github", "facebook"]:
+    if p != "google":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Nhà cung cấp OAuth không hợp lệ. Hỗ trợ: google, github, facebook."
+            detail="Nhà cung cấp OAuth không hợp lệ. Chỉ hỗ trợ Google."
         )
 
-    resolved_email = payload.email.lower().strip() if payload.email else None
-    resolved_name = payload.name.strip() if payload.name else None
-    resolved_avatar = payload.avatar
-    provider_user_id = payload.provider_user_id
-
-    # 1. Attempt token verification with provider if token is provided
-    if payload.token:
-        try:
-            with httpx.Client(timeout=6.0) as client:
-                if p == "google":
-                    # Check tokeninfo (works for ID token and access token)
-                    if len(payload.token.split(".")) == 3:
-                        resp = client.get(f"https://oauth2.googleapis.com/tokeninfo?id_token={payload.token}")
-                    else:
-                        resp = client.get("https://www.googleapis.com/oauth2/v3/userinfo", headers={"Authorization": f"Bearer {payload.token}"})
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        resolved_email = (data.get("email") or resolved_email or "").lower().strip()
-                        resolved_name = data.get("name") or resolved_name or data.get("given_name")
-                        resolved_avatar = data.get("picture") or resolved_avatar
-                        provider_user_id = data.get("sub") or provider_user_id
-
-                elif p == "github":
-                    resp = client.get("https://api.github.com/user", headers={"Authorization": f"Bearer {payload.token}", "Accept": "application/json"})
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        provider_user_id = str(data.get("id")) or provider_user_id
-                        resolved_name = data.get("name") or data.get("login") or resolved_name
-                        resolved_avatar = data.get("avatar_url") or resolved_avatar
-                        if data.get("email"):
-                            resolved_email = data.get("email").lower().strip()
-                        else:
-                            # Fetch emails endpoint
-                            emails_resp = client.get("https://api.github.com/user/emails", headers={"Authorization": f"Bearer {payload.token}"})
-                            if emails_resp.status_code == 200:
-                                emails_list = emails_resp.json()
-                                primary = next((e["email"] for e in emails_list if e.get("primary")), None)
-                                if primary:
-                                    resolved_email = primary.lower().strip()
-
-                elif p == "facebook":
-                    resp = client.get(f"https://graph.facebook.com/me?fields=id,name,email,picture.type(large)&access_token={payload.token}")
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        provider_user_id = data.get("id") or provider_user_id
-                        resolved_name = data.get("name") or resolved_name
-                        if data.get("email"):
-                            resolved_email = data.get("email").lower().strip()
-                        if data.get("picture") and data["picture"].get("data") and data["picture"]["data"].get("url"):
-                            resolved_avatar = data["picture"]["data"]["url"]
-
-        except Exception as e:
-            # Network issue or provider API timeout: log warning and allow fallback if valid client profile provided
-            print(f"Warning: OAuth token verification with {p} encountered an error: {e}")
-
-    # 2. Validate email is present
-    if not resolved_email or "@" not in resolved_email:
+    if not payload.token or len(payload.token.split(".")) != 3:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Không thể xác thực thông tin tài khoản {p.capitalize()}. Vui lòng cung cấp email hợp lệ."
+            detail="Cần Google ID token hợp lệ để đăng nhập."
         )
 
-    # 3. Check if user already exists with this email
+    try:
+        with httpx.Client(timeout=6.0) as client:
+            resp = client.get(f"https://oauth2.googleapis.com/tokeninfo?id_token={payload.token}")
+        if resp.status_code != 200:
+            raise HTTPException(status_code=401, detail="Token Google không hợp lệ hoặc đã hết hạn.")
+        data = resp.json()
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail="Không thể xác thực với Google lúc này.") from exc
+
+    resolved_email = (data.get("email") or "").lower().strip()
+    if data.get("aud") != settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=401, detail="Token Google không được cấp cho ứng dụng này.")
+    if not resolved_email or not data.get("email_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google chưa xác minh địa chỉ email của tài khoản này."
+        )
+    resolved_name = data.get("name") or data.get("given_name") or resolved_email.split("@")[0]
+    resolved_avatar = data.get("picture")
+
+    # Look up the account only after Google verifies its identity.
     user = db.query(User).filter(User.email == resolved_email).first()
 
     if user:

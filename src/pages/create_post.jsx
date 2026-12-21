@@ -230,15 +230,11 @@ export default function CreatePostPage({ editPostData, onNavigate, onPostCreated
       if (res?.url) {
         setCoverImage(res.url);
         addToast("Tải ảnh bìa lên máy chủ thành công! 🖼️", "success");
+      } else {
+        throw new Error("Máy chủ không trả về đường dẫn ảnh.");
       }
-    } catch {
-      // Fallback: Read as Data URL
-      const reader = new FileReader();
-      reader.onload = () => {
-        setCoverImage(reader.result);
-        addToast("Đã nạp ảnh bìa cục bộ thành công! 🖼️", "success");
-      };
-      reader.readAsDataURL(file);
+    } catch (error) {
+      addToast(error?.message || "Không thể tải ảnh bìa lên máy chủ.", "error");
     } finally {
       setUploadingCover(false);
       if (coverFileRef.current) coverFileRef.current.value = "";
@@ -744,7 +740,7 @@ ${content}
         } else {
           onNavigate("home");
         }
-      } catch (err) {
+      } catch {
         // createPost đã hiển thị toast lỗi thực tế
       }
     }
@@ -817,16 +813,12 @@ ${content}
       addToast(`Đang tải ảnh "${file.name}"...`, "info");
       try {
         const res = await api.uploads.uploadImage(file);
-        const imgUrl = res?.url || URL.createObjectURL(file);
+        if (!res?.url) throw new Error("Máy chủ không trả về đường dẫn ảnh.");
+        const imgUrl = res.url;
         insertImageMarkdown(file.name.replace(/\.[^/.]+$/, ""), imgUrl);
         addToast(`Đã chèn ảnh "${file.name}" vào bài viết! 🖼️`, "success");
-      } catch {
-        const reader = new FileReader();
-        reader.onload = () => {
-          insertImageMarkdown(file.name.replace(/\.[^/.]+$/, ""), reader.result);
-          addToast(`Đã nạp ảnh "${file.name}" thành công! 🖼️`, "success");
-        };
-        reader.readAsDataURL(file);
+      } catch (error) {
+        addToast(error?.message || `Không thể tải ảnh "${file.name}" lên máy chủ.`, "error");
       }
     }
   };
@@ -843,16 +835,12 @@ ${content}
     addToast("Đang nạp ảnh chụp màn hình từ Clipboard...", "info");
     try {
       const res = await api.uploads.uploadImage(file);
-      const imgUrl = res?.url || URL.createObjectURL(file);
+      if (!res?.url) throw new Error("Máy chủ không trả về đường dẫn ảnh.");
+      const imgUrl = res.url;
       insertImageMarkdown("clipboard_image", imgUrl);
       addToast("Đã dán ảnh thành công! 🖼️", "success");
-    } catch {
-      const reader = new FileReader();
-      reader.onload = () => {
-        insertImageMarkdown("clipboard_image", reader.result);
-        addToast("Đã nạp ảnh chụp màn hình thành công! 🖼️", "success");
-      };
-      reader.readAsDataURL(file);
+    } catch (error) {
+      addToast(error?.message || "Không thể tải ảnh chụp màn hình lên máy chủ.", "error");
     }
   };
 

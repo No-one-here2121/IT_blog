@@ -835,6 +835,11 @@ const wsUrl = `${base}/notifications/ws?token=${token}`;
     },
   },
 
+  media: {
+    searchGifs: (query) =>
+      request(`/media/gifs?${new URLSearchParams({ query })}`),
+  },
+
   // Series / Post Playlist (Chuỗi bài viết ghép từ nhiều bài)
   series: {
     list: (params = {}) => {

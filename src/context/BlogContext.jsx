@@ -118,10 +118,21 @@ export function BlogProvider({ children }) {
 
         setPosts((prev) => {
           const backendIds = new Set(normalized.map((post) => post.id));
+          const normalizedWithCachedComments = normalized.map((post) => {
+            const cached = prev.find((p) => String(p.id) === String(post.id) || String(p.slug) === String(post.slug));
+            if (post.comments.length === 0 && Array.isArray(cached?.comments) && cached.comments.length > 0) {
+              return {
+                ...post,
+                comments: cached.comments,
+                comments_count: post.comments_count || cached.comments_count || cached.comments.length
+              };
+            }
+            return post;
+          });
           const pendingLocal = prev.filter(
             (post) => !backendIds.has(String(post.id)) && String(post.status || "").toLowerCase() === "pending"
           );
-          return [...normalized, ...pendingLocal];
+          return [...normalizedWithCachedComments, ...pendingLocal];
         });
       })
       .catch((error) => {
@@ -259,19 +270,26 @@ export function BlogProvider({ children }) {
       const res = await api.comments.list(postId);
       const items = res?.items || (Array.isArray(res) ? res : []);
       if (Array.isArray(items)) {
-        const formatted = items.map((c) => ({
-          id: String(c.id),
-          userId: String(c.author?.id || c.user_id || c.user?.id || "unknown"),
-          userName: c.author?.name || c.author?.username || c.user?.name || c.user?.username || "Thành viên IT",
-          userAvatar: c.author?.avatar || c.user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(c.author?.username || c.author?.name || c.user_id || "dev")}`,
-          content: c.content || c.text || "",
-          parentId: c.parent_id ? String(c.parent_id) : null,
-          parent_id: c.parent_id ? String(c.parent_id) : null,
-          likes_count: c.likes_count || 0,
-          isPinned: Boolean(c.is_pinned),
-          isAccepted: Boolean(c.is_accepted_answer),
-          createdAt: c.created_at || new Date().toISOString()
-        }));
+        const flattenComment = (c, parentId = null) => {
+          const current = {
+            id: String(c.id),
+            userId: String(c.author?.id || c.user_id || c.user?.id || "unknown"),
+            userName: c.author?.name || c.author?.username || c.user?.name || c.user?.username || "Thành viên IT",
+            userAvatar: c.author?.avatar || c.user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(c.author?.username || c.author?.name || c.user_id || "dev")}`,
+            content: c.content || c.text || "",
+            parentId: c.parent_id ? String(c.parent_id) : (parentId ? String(parentId) : null),
+            parent_id: c.parent_id ? String(c.parent_id) : (parentId ? String(parentId) : null),
+            likes_count: c.likes_count || 0,
+            isPinned: Boolean(c.is_pinned),
+            isAccepted: Boolean(c.is_accepted_answer),
+            createdAt: c.created_at || new Date().toISOString()
+          };
+          const replies = Array.isArray(c.replies)
+            ? c.replies.flatMap((reply) => flattenComment(reply, c.id))
+            : [];
+          return [current, ...replies];
+        };
+        const formatted = items.flatMap((c) => flattenComment(c));
 
         setPosts((prev) =>
           prev.map((p) =>
@@ -389,21 +407,9 @@ export function BlogProvider({ children }) {
       return null;
     }
 
-    // Đảm bảo có token xác thực với PostgreSQL backend
-    let token = localStorage.getItem("it_blog_token");
-    if (!token) {
-      try {
-        const loginRes = await api.auth.login("admin@itblog.dev", "AdminPassword123!");
-        if (loginRes?.access_token) {
-          token = loginRes.access_token;
-          localStorage.setItem("it_blog_token", token);
-          if (loginRes.user) {
-            setCurrentUser(loginRes.user);
-          }
-        }
-      } catch (authErr) {
-        console.warn("Tự động lấy token backend:", authErr);
-      }
+    if (!localStorage.getItem("it_blog_token")) {
+      addToast("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", "error");
+      return null;
     }
 
     const isDraft = postData.status === "draft";

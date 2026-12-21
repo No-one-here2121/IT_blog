@@ -504,8 +504,8 @@ export default function PolicyPage({ onNavigate, initialSection = "terms" }) {
                       </tr>
                       <tr>
                         <td className="font-bold text-primary">Đăng nhập bên thứ ba</td>
-                        <td>Địa chỉ email, tên hiển thị công khai, ID định danh người dùng do Google hoặc GitHub cấp.</td>
-                        <td>Thu thập qua ủy quyền an toàn OAuth 2.0 khi người dùng chủ động chọn đăng nhập qua Google hoặc GitHub.</td>
+                        <td>Địa chỉ email, tên hiển thị công khai và ID định danh do Google cấp.</td>
+                        <td>Thu thập qua ủy quyền OAuth 2.0 khi người dùng chủ động chọn đăng nhập bằng Google.</td>
                       </tr>
                       <tr>
                         <td className="font-bold text-primary">Nội dung sáng tạo</td>
@@ -597,9 +597,9 @@ export default function PolicyPage({ onNavigate, initialSection = "terms" }) {
                   </div>
 
                   <div className="p-3 rounded-xl bg-base-200/60 border border-base-300">
-                    <p className="font-bold text-base-content">🔑 Đăng nhập liên thông Google & GitHub OAuth:</p>
+                    <p className="font-bold text-base-content">🔑 Đăng nhập liên thông Google OAuth:</p>
                     <p className="text-base-content/80 mt-1">
-                      Chỉ thực hiện trao đổi khóa xác thực token và thông tin hồ sơ cơ bản khi bạn chủ động lựa chọn phương thức đăng nhập bằng Google hoặc GitHub.
+                      Chỉ thực hiện trao đổi khóa xác thực token và thông tin hồ sơ cơ bản khi bạn chủ động lựa chọn phương thức đăng nhập bằng Google.
                     </p>
                   </div>
 

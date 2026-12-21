@@ -27,7 +27,8 @@ export default function PostCard({ post, onNavigate, onSelectPost, onEdit, onDel
   const [showCommentsModal, setShowCommentsModal] = useState(false);
   const [newCommentText, setNewCommentText] = useState("");
 
-  const author = getAuthor(post.authorId || post.author_id);
+  const author = post.author || getAuthor(post.authorId || post.author_id);
+  const isAuthor = Boolean(currentUser && author?.id && String(currentUser.id) === String(author.id));
   const isLiked = Boolean(currentUser && Array.isArray(post.likes) && post.likes.includes(currentUser.id));
   const isBookmarked = Boolean(currentUser && Array.isArray(post.bookmarks) && post.bookmarks.includes(currentUser.id));
 

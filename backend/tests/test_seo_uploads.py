@@ -1,4 +1,4 @@
-import io
+from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
@@ -33,7 +33,8 @@ def test_seo_and_rss_endpoints(client: TestClient):
     assert api_rss.status_code == 200
 
 
-def test_secure_image_upload(client: TestClient, test_user_token: str):
+def test_secure_image_upload(client: TestClient, test_user_token: str, monkeypatch, tmp_path):
+    monkeypatch.setattr("app.api.v1.uploads.UPLOAD_DIR", str(tmp_path))
     headers = {"Authorization": f"Bearer {test_user_token}"}
     # 1. Reject unauthenticated upload
     unauth_res = client.post("/api/v1/uploads/image", files={"file": ("test.png", b"fakecontent", "image/png")})
@@ -69,3 +70,4 @@ def test_secure_image_upload(client: TestClient, test_user_token: str):
     assert data["url"].startswith("/uploads/")
     assert data["filename"].endswith(".png")
     assert data["original_name"] == "tech_banner.png"
+    assert (Path(tmp_path) / data["filename"]).read_bytes() == fake_png

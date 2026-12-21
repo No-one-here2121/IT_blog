@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import func
 from slugify import slugify
 
@@ -23,12 +23,12 @@ from app.schemas.course import (
     LessonProgressToggle
 )
 from app.api.deps import get_current_active_user, get_current_user_optional
+from app.api.v1.course_catalog import ADDITIONAL_COURSES
 
 router = APIRouter(prefix="/courses", tags=["Learning Hub & Courses"])
 
 
 def ensure_default_courses_seeded(db: Session):
-    existing_titles = {c.title.strip().lower() for c in db.query(Course.title).all()}
     admin_user = db.query(User).filter(User.is_superuser == True).first()
     if not admin_user:
         admin_user = db.query(User).first()
@@ -123,11 +123,239 @@ def ensure_default_courses_seeded(db: Session):
                     "content": "Triển khai K8s Deployment với RollingUpdate strategy không gián đoạn dịch vụ (Zero-downtime), cấu hình Horizontal Pod Autoscaler."
                 }
             ]
+        },
+        {
+            "title": "Lộ trình Frontend Web: HTML, CSS và JavaScript",
+            "slug": "frontend-web-html-css-javascript",
+            "description": "Lộ trình nền tảng xây dựng website accessible, responsive và có tương tác; đi từ cấu trúc HTML đến JavaScript và một sản phẩm portfolio.",
+            "level": "beginner",
+            "category_name": "Frontend",
+            "cover_image": "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800&q=80",
+            "prerequisites": "Không yêu cầu kinh nghiệm lập trình; cần trình duyệt web và một trình soạn thảo mã.",
+            "learning_outcomes": [
+                "Tạo cấu trúc trang có ý nghĩa bằng HTML semantic.",
+                "Thiết kế giao diện responsive với CSS và Flexbox/Grid.",
+                "Dùng JavaScript để xử lý sự kiện và cập nhật giao diện.",
+                "Kiểm tra khả năng truy cập và hoàn thiện một website portfolio."
+            ],
+            "capstone_project": "Xây dựng website portfolio responsive gồm trang giới thiệu, dự án, biểu mẫu liên hệ và điều hướng accessible.",
+            "sources": [
+                {"name": "MDN Web Docs - Learn web development", "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development", "note": "Tài liệu tham khảo HTML, CSS, JavaScript và accessibility."},
+                {"name": "freeCodeCamp - Responsive Web Design", "url": "https://www.freecodecamp.org/learn/2022/responsive-web-design/", "note": "Bài học và dự án thực hành thiết kế responsive."}
+            ],
+            "lessons": [
+                {
+                    "title": "HTML semantic và cấu trúc tài liệu",
+                    "duration_minutes": 40,
+                    "content": "Tìm hiểu document structure, heading hierarchy, liên kết, hình ảnh, biểu mẫu và các thẻ semantic. Thực hành tạo một trang giới thiệu có cấu trúc rõ ràng.",
+                    "learning_objectives": ["Phân biệt cấu trúc HTML với cách trình bày CSS.", "Chọn thẻ semantic phù hợp cho nội dung.", "Tạo biểu mẫu có label và thứ tự heading hợp lý."],
+                    "challenge": "Tạo trang hồ sơ cá nhân chỉ bằng HTML semantic, có phần giới thiệu, kỹ năng, dự án và biểu mẫu liên hệ.",
+                    "tips": "Dùng HTML đúng ngữ nghĩa trước khi thêm CSS; kiểm tra thứ tự heading và label biểu mẫu bằng bàn phím."
+                },
+                {
+                    "title": "CSS responsive, Flexbox và Grid",
+                    "duration_minutes": 55,
+                    "content": "Tổ chức stylesheet, cascade, box model, typography và màu sắc. Dùng Flexbox cho bố cục một chiều, Grid cho bố cục hai chiều và media queries cho màn hình nhỏ.",
+                    "learning_objectives": ["Giải thích cascade và box model.", "Tạo layout bằng Flexbox/Grid.", "Thiết kế mobile-first bằng media queries."],
+                    "challenge": "Biến trang hồ sơ thành portfolio responsive, có lưới dự án tự co giãn trên điện thoại và máy tính.",
+                    "tips": "Ưu tiên đơn vị linh hoạt, tránh chiều rộng cố định và kiểm tra giao diện ở nhiều kích thước viewport."
+                },
+                {
+                    "title": "JavaScript tương tác và dự án portfolio",
+                    "duration_minutes": 60,
+                    "content": "Làm quen biến, hàm, mảng, DOM và event listener. Kết nối logic JavaScript với biểu mẫu hoặc menu, sau đó rà soát trải nghiệm bàn phím.",
+                    "learning_objectives": ["Viết hàm xử lý dữ liệu đầu vào.", "Lắng nghe sự kiện và cập nhật DOM.", "Kết hợp HTML, CSS và JavaScript thành một sản phẩm."],
+                    "challenge": "Hoàn thiện portfolio có menu điều hướng, lọc dự án hoặc kiểm tra dữ liệu biểu mẫu trước khi gửi.",
+                    "tips": "Tránh gắn nội dung không tin cậy bằng innerHTML; cung cấp trạng thái lỗi rõ ràng cho biểu mẫu."
+                }
+            ]
+        },
+        {
+            "title": "Python căn bản và tư duy lập trình",
+            "slug": "python-can-ban-tu-duy-lap-trinh",
+            "description": "Làm quen tư duy tính toán, Python, kiểm thử và phân rã bài toán qua các bài tập nhỏ; phù hợp người mới bắt đầu.",
+            "level": "beginner",
+            "category_name": "Backend",
+            "cover_image": "https://images.unsplash.com/photo-1526379095098-d400fd0bf935?w=800&q=80",
+            "prerequisites": "Không yêu cầu kinh nghiệm lập trình; nên biết thao tác tệp và cài đặt phần mềm cơ bản.",
+            "learning_outcomes": [
+                "Phân rã bài toán thành các bước và hàm nhỏ.",
+                "Sử dụng kiểu dữ liệu, điều kiện, vòng lặp và cấu trúc dữ liệu Python.",
+                "Đọc lỗi, kiểm thử hàm và cải thiện mã nguồn.",
+                "Xây dựng ứng dụng dòng lệnh nhỏ có lưu trữ dữ liệu."
+            ],
+            "capstone_project": "Tạo ứng dụng quản lý việc cần làm chạy trên terminal, có thêm, hoàn thành, lọc và lưu danh sách vào tệp.",
+            "sources": [
+                {"name": "MIT OpenCourseWare - Introduction to Computer Science and Programming in Python", "url": "https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/", "note": "Bài giảng, bài tập và tài liệu môn học; hãy xem điều khoản sử dụng của MIT OCW."},
+                {"name": "freeCodeCamp - Scientific Computing with Python", "url": "https://www.freecodecamp.org/learn/scientific-computing-with-python/", "note": "Lộ trình thực hành Python qua dự án."}
+            ],
+            "lessons": [
+                {
+                    "title": "Biến, kiểu dữ liệu và hàm",
+                    "duration_minutes": 45,
+                    "content": "Tìm hiểu biểu thức, biến, kiểu số, chuỗi, chuyển kiểu và cách đóng gói thao tác trong hàm. Luyện tập bằng các hàm chuyển đổi và tính toán đơn giản.",
+                    "learning_objectives": ["Nhận biết kiểu dữ liệu cơ bản.", "Viết hàm có tham số và giá trị trả về.", "Chia bài toán thành các bước có thể kiểm thử."],
+                    "challenge": "Viết các hàm tính tổng hóa đơn, tiền tip và tổng tiền cho mỗi người từ dữ liệu đầu vào.",
+                    "tips": "Đặt tên hàm mô tả hành động, kiểm tra đầu vào và ưu tiên hàm nhỏ có một nhiệm vụ."
+                },
+                {
+                    "title": "Điều kiện, vòng lặp và cấu trúc dữ liệu",
+                    "duration_minutes": 50,
+                    "content": "Dùng if/elif/else, for/while, list và dictionary để biểu diễn dữ liệu. Thực hành duyệt và cập nhật tập dữ liệu nhỏ.",
+                    "learning_objectives": ["Chọn vòng lặp phù hợp với bài toán.", "Thêm, tìm và cập nhật phần tử trong list/dictionary.", "Xử lý trường hợp danh sách rỗng hoặc dữ liệu không hợp lệ."],
+                    "challenge": "Xây dựng bộ đếm tần suất từ trong một đoạn văn và hiển thị các từ phổ biến nhất.",
+                    "tips": "Dùng dictionary cho tra cứu theo khóa; thêm điều kiện dừng rõ ràng cho vòng lặp while."
+                },
+                {
+                    "title": "Kiểm thử, xử lý lỗi và dự án dòng lệnh",
+                    "duration_minutes": 60,
+                    "content": "Đọc traceback, xử lý lỗi dự kiến, tổ chức chương trình thành hàm và kiểm thử bằng unittest. Hoàn thiện ứng dụng dòng lệnh có đọc/ghi tệp.",
+                    "learning_objectives": ["Tìm vị trí lỗi từ traceback.", "Viết kiểm thử cho các trường hợp thường gặp.", "Đọc và ghi dữ liệu văn bản hoặc JSON an toàn."],
+                    "challenge": "Tạo ứng dụng quản lý việc cần làm có thao tác thêm, hoàn thành, lọc và lưu dữ liệu.",
+                    "tips": "Chỉ bắt những ngoại lệ có thể xử lý; không che lỗi bằng except tổng quát."
+                }
+            ]
+        },
+        {
+            "title": "SQL và thiết kế cơ sở dữ liệu quan hệ",
+            "slug": "sql-thiet-ke-co-so-du-lieu-quan-he",
+            "description": "Học cách mô hình hóa dữ liệu quan hệ, truy vấn SQL, kết hợp bảng và áp dụng ràng buộc để xây dựng nền tảng dữ liệu đáng tin cậy.",
+            "level": "beginner",
+            "category_name": "Backend",
+            "cover_image": "https://images.unsplash.com/photo-1544383835-bda2bc66a55d?w=800&q=80",
+            "prerequisites": "Không yêu cầu biết SQL; nên quen với khái niệm bảng và dữ liệu dạng danh sách.",
+            "learning_outcomes": [
+                "Thiết kế bảng, khóa chính và quan hệ giữa các thực thể.",
+                "Truy vấn, lọc, nhóm và kết hợp dữ liệu bằng SQL.",
+                "Dùng ràng buộc và giao dịch để bảo vệ tính toàn vẹn dữ liệu.",
+                "Nhận diện truy vấn cần chỉ mục và tránh các lỗi phổ biến."
+            ],
+            "capstone_project": "Thiết kế cơ sở dữ liệu cho thư viện nhỏ, nhập dữ liệu mẫu và tạo truy vấn báo cáo sách đang mượn, người đọc và lịch sử mượn.",
+            "sources": [
+                {"name": "freeCodeCamp - Relational Database", "url": "https://www.freecodecamp.org/learn/relational-database/", "note": "Bài học SQL và dự án cơ sở dữ liệu thực hành."},
+                {"name": "PostgreSQL - Tutorial", "url": "https://www.postgresql.org/docs/current/tutorial.html", "note": "Tài liệu chính thức về SQL và PostgreSQL."}
+            ],
+            "lessons": [
+                {
+                    "title": "Mô hình quan hệ, bảng và ràng buộc",
+                    "duration_minutes": 45,
+                    "content": "Xác định thực thể, thuộc tính, khóa chính và khóa ngoại. Tìm hiểu ràng buộc NOT NULL, UNIQUE và quan hệ một-nhiều qua ví dụ quản lý thư viện.",
+                    "learning_objectives": ["Phân biệt khóa chính và khóa ngoại.", "Mô hình hóa quan hệ một-nhiều.", "Chọn ràng buộc giúp dữ liệu nhất quán."],
+                    "challenge": "Thiết kế các bảng sách, độc giả và lượt mượn; chỉ rõ khóa và ràng buộc cần thiết.",
+                    "tips": "Tránh lưu nhiều giá trị trong một cột; dùng khóa ngoại để biểu diễn quan hệ thay vì ghép chuỗi."
+                },
+                {
+                    "title": "SELECT, lọc, nhóm và JOIN",
+                    "duration_minutes": 55,
+                    "content": "Thực hành SELECT, WHERE, ORDER BY, GROUP BY, HAVING và JOIN. Đọc kết quả truy vấn theo từng bước và chọn phép JOIN theo quan hệ dữ liệu.",
+                    "learning_objectives": ["Lọc và sắp xếp bản ghi.", "Tổng hợp dữ liệu với GROUP BY.", "Kết hợp các bảng và lý giải kết quả JOIN."],
+                    "challenge": "Tạo báo cáo số lượt mượn theo độc giả, bao gồm cả độc giả chưa từng mượn sách.",
+                    "tips": "Viết truy vấn từ bảng gốc trước, sau đó thêm JOIN và bộ lọc; kiểm tra trùng dòng khi nối quan hệ một-nhiều."
+                },
+                {
+                    "title": "Giao dịch, chỉ mục và dự án thư viện",
+                    "duration_minutes": 60,
+                    "content": "Tìm hiểu giao dịch và tính toàn vẹn khi nhiều thao tác cần thành công cùng nhau. Quan sát cách chỉ mục hỗ trợ truy vấn và hoàn thiện bộ báo cáo dữ liệu.",
+                    "learning_objectives": ["Giải thích mục đích của transaction.", "Nhận diện cột phù hợp để đánh chỉ mục.", "Kiểm tra tính đúng đắn của báo cáo SQL."],
+                    "challenge": "Hoàn thiện schema và truy vấn cho dự án thư viện; thêm giao dịch mượn/trả và báo cáo sách quá hạn.",
+                    "tips": "Chỉ thêm chỉ mục theo truy vấn thực tế vì chỉ mục cũng làm tăng chi phí ghi và lưu trữ."
+                }
+            ]
         }
     ]
 
+    defaults.extend(ADDITIONAL_COURSES)
+
+    legacy_details = {
+        "full-stack": {
+            "prerequisites": "Không yêu cầu kinh nghiệm; cần trình duyệt và trình soạn thảo mã.",
+            "learning_outcomes": ["Tạo trang có cấu trúc HTML semantic.", "Tổ chức giao diện responsive.", "Kết hợp HTML, CSS và JavaScript trong một website."],
+            "capstone_project": "Xây dựng website portfolio cá nhân responsive với các phần giới thiệu, dự án và liên hệ.",
+            "sources": [
+                {"name": "MDN Web Docs - Learn web development", "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development", "note": "Tài liệu nền tảng web và accessibility."},
+                {"name": "freeCodeCamp - Responsive Web Design", "url": "https://www.freecodecamp.org/learn/2022/responsive-web-design/", "note": "Bài học và dự án thực hành giao diện."}
+            ],
+            "lesson_details": [
+                {
+                    "learning_objectives": ["Phân biệt cấu trúc HTML với cách trình bày CSS.", "Chọn thẻ semantic cho nội dung.", "Tạo biểu mẫu có label."],
+                    "challenge": "Tạo trang hồ sơ cá nhân bằng các thẻ HTML semantic.",
+                    "tips": "Kiểm tra thứ tự heading và khả năng sử dụng biểu mẫu bằng bàn phím."
+                }
+            ]
+        },
+        "fastapi-microservices-masterclass": {
+            "prerequisites": "Biết Python căn bản, HTTP và cú pháp SQL cơ bản.",
+            "learning_outcomes": ["Thiết kế REST API bằng FastAPI.", "Quản lý xác thực và phụ thuộc.", "Kết nối database và cache.", "Kiểm thử và triển khai dịch vụ."],
+            "capstone_project": "Xây dựng API quản lý tài nguyên có xác thực, database, cache và kiểm thử.",
+            "sources": [
+                {"name": "FastAPI Documentation", "url": "https://fastapi.tiangolo.com/", "note": "Tài liệu chính thức và hướng dẫn thực hành."},
+                {"name": "SQLAlchemy 2.0 Documentation", "url": "https://docs.sqlalchemy.org/en/20/", "note": "Tài liệu chính thức về ORM và database."}
+            ],
+            "lesson_details": [
+                {"learning_objectives": ["Dùng Depends để quản lý dependency.", "Khởi tạo và giải phóng tài nguyên trong lifespan."], "challenge": "Tạo dependency dùng chung cho cấu hình và xác thực.", "tips": "Dùng lifespan cho tài nguyên vòng đời ứng dụng."},
+                {"learning_objectives": ["Tạo session database theo request.", "Nhận diện truy vấn N+1."], "challenge": "Viết endpoint async có kiểm thử database.", "tips": "Đóng session trong mọi luồng xử lý."},
+                {"learning_objectives": ["Áp dụng cache-aside.", "Giới hạn tần suất request."], "challenge": "Thêm TTL cache cho endpoint đọc dữ liệu.", "tips": "Đặt TTL và theo dõi cache invalidation."}
+            ]
+        },
+        "react-19-nextjs-thuc-chien": {
+            "prerequisites": "Biết HTML, CSS, JavaScript và ES modules cơ bản.",
+            "learning_outcomes": ["Xây dựng UI theo component.", "Quản lý state và tương tác.", "Tối ưu trải nghiệm responsive.", "Tách trách nhiệm client/server phù hợp."],
+            "capstone_project": "Tạo ứng dụng React có điều hướng, biểu mẫu và giao diện responsive.",
+            "sources": [
+                {"name": "React Documentation", "url": "https://react.dev/learn", "note": "Hướng dẫn chính thức về component, state và hooks."},
+                {"name": "MDN Web Docs - JavaScript", "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting", "note": "Tài liệu tham khảo JavaScript phía trình duyệt."}
+            ],
+            "lesson_details": [
+                {"learning_objectives": ["Tạo component và truyền props.", "Quản lý state bằng hooks.", "Xử lý sự kiện trong giao diện."], "challenge": "Tạo giao diện danh sách có thêm, lọc và cập nhật mục.", "tips": "Giữ component nhỏ và state gần nơi sử dụng."},
+                {"learning_objectives": ["Nhận diện render không cần thiết.", "Áp dụng bố cục responsive."], "challenge": "Tối ưu một trang danh sách cho mobile và desktop.", "tips": "Đo hiệu năng trước khi thêm memoization."}
+            ]
+        },
+        "devops-docker-k8s-cicd": {
+            "prerequisites": "Biết sử dụng terminal, Git và kiến thức cơ bản về ứng dụng web.",
+            "learning_outcomes": ["Đóng gói ứng dụng bằng Docker.", "Triển khai workload Kubernetes.", "Tự động hóa kiểm thử và triển khai.", "Quản lý cấu hình và tài nguyên dịch vụ."],
+            "capstone_project": "Đóng gói ứng dụng mẫu và triển khai qua pipeline CI/CD với cấu hình có thể kiểm tra.",
+            "sources": [
+                {"name": "Docker Docs - Get started", "url": "https://docs.docker.com/get-started/", "note": "Tài liệu chính thức về container và image."},
+                {"name": "Kubernetes Documentation", "url": "https://kubernetes.io/docs/home/", "note": "Tài liệu chính thức về workload và triển khai."}
+            ],
+            "lesson_details": [
+                {"learning_objectives": ["Viết Dockerfile nhiều giai đoạn.", "Tách build environment khỏi runtime image."], "challenge": "Đóng gói một ứng dụng mẫu thành image nhỏ gọn.", "tips": "Dùng image nền đáng tin cậy và không đưa secret vào image."},
+                {"learning_objectives": ["Tạo Deployment và Service.", "Đọc trạng thái rollout và tài nguyên."], "challenge": "Triển khai ứng dụng có health check và cấu hình tài nguyên.", "tips": "Khai báo requests/limits và kiểm tra readiness trước khi mở traffic."}
+            ]
+        }
+    }
+
+    existing_courses = db.query(Course).options(selectinload(Course.lessons)).all()
+    courses_by_slug = {course.slug: course for course in existing_courses}
+    courses_by_title = {course.title.strip().lower(): course for course in existing_courses}
+
     for d in defaults:
-        if d["title"].strip().lower() not in existing_titles:
+        d.update(legacy_details.get(d["slug"], {}))
+        existing_course = courses_by_slug.get(d["slug"]) or courses_by_title.get(d["title"].strip().lower())
+
+        if existing_course:
+            if not existing_course.prerequisites:
+                existing_course.prerequisites = d.get("prerequisites", "")
+            if not existing_course.learning_outcomes:
+                existing_course.learning_outcomes = d.get("learning_outcomes", [])
+            if not existing_course.capstone_project:
+                existing_course.capstone_project = d.get("capstone_project")
+            if not existing_course.sources:
+                existing_course.sources = d.get("sources", [])
+            saved_lessons = sorted(existing_course.lessons, key=lambda lesson: lesson.order_index)
+            for idx, lesson in enumerate(saved_lessons):
+                lesson_metadata = d.get("lesson_details", [])
+                if idx < len(lesson_metadata):
+                    details = lesson_metadata[idx]
+                    if not lesson.learning_objectives:
+                        lesson.learning_objectives = details.get("learning_objectives", [])
+                    if not lesson.challenge:
+                        lesson.challenge = details.get("challenge")
+                    if not lesson.tips:
+                        lesson.tips = details.get("tips")
+            continue
+
+        if not existing_course:
             cat = db.query(Category).filter(Category.name.ilike(d["category_name"])).first()
             if not cat:
                 cat = Category(name=d["category_name"], slug=slugify(d["category_name"]) or "chuyen-muc")
@@ -139,6 +367,10 @@ def ensure_default_courses_seeded(db: Session):
                 slug=d["slug"],
                 description=d["description"],
                 level=d["level"],
+                prerequisites=d.get("prerequisites", ""),
+                learning_outcomes=d.get("learning_outcomes", []),
+                capstone_project=d.get("capstone_project"),
+                sources=d.get("sources", []),
                 category_id=cat.id if cat else None,
                 cover_image=d["cover_image"],
                 instructor_id=admin_user.id,
@@ -148,14 +380,19 @@ def ensure_default_courses_seeded(db: Session):
             db.flush()
 
             for idx, l in enumerate(d["lessons"]):
+                lesson_metadata = d.get("lesson_details", [])
+                details = lesson_metadata[idx] if idx < len(lesson_metadata) else {}
                 lesson = CourseLesson(
                     course_id=course.id,
                     title=l["title"],
                     slug=f"{course.slug}-bai-{idx+1}",
                     content=l["content"],
-                    video_url=l["video_url"],
+                    video_url=l.get("video_url"),
                     duration_minutes=l["duration_minutes"],
-                    order_index=idx
+                    order_index=idx,
+                    learning_objectives=l.get("learning_objectives", details.get("learning_objectives", [])),
+                    challenge=l.get("challenge", details.get("challenge")),
+                    tips=l.get("tips", details.get("tips"))
                 )
                 db.add(lesson)
 
@@ -194,8 +431,6 @@ def get_courses(
     )
 
     effective_user = current_user
-    if not effective_user:
-        effective_user = db.query(User).filter(User.is_superuser == True).first() or db.query(User).first()
 
     # Pre-fetch current user enrollment & progress in a single batch
     user_enrolled_courses = set()
@@ -231,6 +466,11 @@ def get_courses(
         total_lessons = len(c.lessons)
         enrolled_count = enrolled_counts.get(c.id, 0)
         is_enrolled = c.id in user_enrolled_courses
+        is_privileged = bool(effective_user and (
+            effective_user.id == c.instructor_id or
+            effective_user.is_superuser or
+            any(role.name in ["admin", "moderator"] for role in effective_user.roles)
+        ))
         completed_count = user_completed_counts.get(c.id, 0) if is_enrolled else 0
         progress_pct = round((completed_count / total_lessons * 100), 1) if (is_enrolled and total_lessons > 0) else 0.0
 
@@ -245,16 +485,23 @@ def get_courses(
                 video_url=l.video_url,
                 duration_minutes=l.duration_minutes,
                 order_index=l.order_index,
+                learning_objectives=l.learning_objectives or [],
+                challenge=l.challenge,
+                tips=l.tips,
                 is_completed=l.id in user_completed_lesson_ids
             )
             for l in c.lessons
-        ]
+        ] if is_enrolled or is_privileged else []
 
         results.append(CourseResponse(
             id=c.id,
             title=c.title,
             slug=c.slug,
             description=c.description,
+            prerequisites=c.prerequisites or "",
+            learning_outcomes=c.learning_outcomes or [],
+            capstone_project=c.capstone_project if is_enrolled or is_privileged else None,
+            sources=(c.sources or []) if is_privileged else [],
             level=c.level,
             cover_image=c.cover_image,
             instructor_name=c.instructor.name if c.instructor else "Giảng viên IT Blog",
@@ -296,8 +543,6 @@ def get_course_detail(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Khóa học không tồn tại")
 
     effective_user = current_user
-    if not effective_user:
-        effective_user = db.query(User).filter(User.is_superuser == True).first() or db.query(User).first()
 
     completed_lesson_ids = set()
     is_enrolled = False
@@ -316,21 +561,25 @@ def get_course_detail(
             completed_lesson_ids = {r[0] for r in completed_records}
 
     lesson_responses = []
-    for l in course.lessons:
-        lesson_responses.append(LessonResponse(
-            id=l.id,
-            course_id=l.course_id,
-            title=l.title,
-            slug=l.slug,
-            description=l.description,
-            content=l.content,
-            video_url=l.video_url,
-            duration_minutes=l.duration_minutes,
-            order_index=l.order_index,
-            is_completed=l.id in completed_lesson_ids
-        ))
+    if is_enrolled or is_privileged:
+        for l in course.lessons:
+            lesson_responses.append(LessonResponse(
+                id=l.id,
+                course_id=l.course_id,
+                title=l.title,
+                slug=l.slug,
+                description=l.description,
+                content=l.content,
+                video_url=l.video_url,
+                duration_minutes=l.duration_minutes,
+                order_index=l.order_index,
+                learning_objectives=l.learning_objectives or [],
+                challenge=l.challenge,
+                tips=l.tips,
+                is_completed=l.id in completed_lesson_ids
+            ))
 
-    total = len(lesson_responses)
+    total = len(course.lessons)
     completed = len(completed_lesson_ids)
     progress_pct = round((completed / total * 100), 1) if total > 0 else 0.0
     enrolled_count = db.query(CourseEnrollment).filter(CourseEnrollment.course_id == course.id).count()
@@ -340,6 +589,10 @@ def get_course_detail(
         title=course.title,
         slug=course.slug,
         description=course.description,
+        prerequisites=course.prerequisites or "",
+        learning_outcomes=course.learning_outcomes or [],
+        capstone_project=course.capstone_project if is_enrolled or is_privileged else None,
+        sources=(course.sources or []) if is_privileged else [],
         level=course.level,
         cover_image=course.cover_image,
         instructor_name=course.instructor.name if course.instructor else "Giảng viên IT Blog",
@@ -429,6 +682,10 @@ def create_course(
         title=clean_title,
         slug=slug,
         description=clean_desc,
+        prerequisites=data.prerequisites or "",
+        learning_outcomes=data.learning_outcomes,
+        capstone_project=data.capstone_project,
+        sources=[source.model_dump(mode="json") for source in data.sources],
         category_id=category_id,
         level=clean_level,
         cover_image=data.cover_image,
@@ -448,7 +705,10 @@ def create_course(
                 content=l.content or "",
                 video_url=l.video_url,
                 duration_minutes=l.duration_minutes,
-                order_index=l.order_index if l.order_index is not None else idx
+                order_index=l.order_index if l.order_index is not None else idx,
+                learning_objectives=l.learning_objectives,
+                challenge=l.challenge,
+                tips=l.tips
             )
             db.add(lesson)
 
@@ -466,6 +726,9 @@ def create_course(
             video_url=l.video_url,
             duration_minutes=l.duration_minutes,
             order_index=l.order_index,
+            learning_objectives=l.learning_objectives or [],
+            challenge=l.challenge,
+            tips=l.tips,
             is_completed=False
         )
         for l in course.lessons
@@ -476,6 +739,10 @@ def create_course(
         title=course.title,
         slug=course.slug,
         description=course.description,
+        prerequisites=course.prerequisites or "",
+        learning_outcomes=course.learning_outcomes or [],
+        capstone_project=course.capstone_project,
+        sources=course.sources or [],
         level=course.level,
         cover_image=course.cover_image,
         instructor_name=current_user.name,
@@ -533,6 +800,15 @@ def update_course(
     if data.cover_image is not None:
         course.cover_image = data.cover_image
 
+    if data.prerequisites is not None:
+        course.prerequisites = data.prerequisites.strip()
+    if data.learning_outcomes is not None:
+        course.learning_outcomes = data.learning_outcomes
+    if data.capstone_project is not None:
+        course.capstone_project = data.capstone_project.strip()
+    if data.sources is not None:
+        course.sources = [source.model_dump(mode="json") for source in data.sources]
+
     if data.status is not None:
         course.status = data.status
 
@@ -582,6 +858,10 @@ def update_course(
                 lesson.video_url = clean_video
                 lesson.content = clean_content
                 lesson.description = clean_desc
+                if l_data.learning_objectives is not None:
+                    lesson.learning_objectives = l_data.learning_objectives
+                lesson.challenge = l_data.challenge
+                lesson.tips = l_data.tips
                 kept_lesson_ids.add(lesson.id)
             else:
                 # Add new lesson
@@ -594,7 +874,10 @@ def update_course(
                     content=clean_content,
                     video_url=clean_video,
                     duration_minutes=clean_duration,
-                    order_index=clean_order
+                    order_index=clean_order,
+                    learning_objectives=l_data.learning_objectives or [],
+                    challenge=l_data.challenge,
+                    tips=l_data.tips
                 )
                 db.add(new_lesson)
 
@@ -637,6 +920,9 @@ def update_course(
             video_url=l.video_url,
             duration_minutes=l.duration_minutes,
             order_index=l.order_index,
+            learning_objectives=l.learning_objectives or [],
+            challenge=l.challenge,
+            tips=l.tips,
             is_completed=l.id in completed_lesson_ids
         )
         for l in course.lessons
@@ -652,6 +938,10 @@ def update_course(
         title=course.title,
         slug=course.slug,
         description=course.description,
+        prerequisites=course.prerequisites or "",
+        learning_outcomes=course.learning_outcomes or [],
+        capstone_project=course.capstone_project,
+        sources=course.sources or [],
         level=course.level,
         cover_image=course.cover_image,
         instructor_name=course.instructor.name if course.instructor else current_user.name,
@@ -670,7 +960,7 @@ def update_course(
 def enroll_course(
     id: int,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional)
+    current_user: User = Depends(get_current_active_user)
 ):
     """
     Enroll into an IT course.
@@ -679,11 +969,7 @@ def enroll_course(
     if not course:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Khóa học không tồn tại")
 
-    effective_user = current_user
-    if not effective_user:
-        effective_user = db.query(User).filter(User.is_superuser == True).first() or db.query(User).first()
-
-    user_id = effective_user.id if effective_user else 1
+    user_id = current_user.id
 
     existing = db.query(CourseEnrollment).filter(
         CourseEnrollment.course_id == id,
@@ -714,7 +1000,7 @@ def complete_lesson(
     id: int,
     lesson_id: int,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional)
+    current_user: User = Depends(get_current_active_user)
 ):
     """
     Toggle completed status of a lesson for current enrolled student.
@@ -723,26 +1009,16 @@ def complete_lesson(
     if not lesson:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bài học không tồn tại trong khóa học")
 
-    effective_user = current_user
-    if not effective_user:
-        effective_user = db.query(User).filter(User.is_superuser == True).first() or db.query(User).first()
-
-    user_id = effective_user.id if effective_user else 1
-
-    # Auto enroll if not yet enrolled
+    user_id = current_user.id
     enrollment = db.query(CourseEnrollment).filter(
         CourseEnrollment.course_id == id,
         CourseEnrollment.user_id == user_id
     ).first()
     if not enrollment:
-        enrollment = CourseEnrollment(
-            user_id=user_id,
-            course_id=id,
-            status="enrolled",
-            enrolled_at=datetime.now(timezone.utc)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bạn cần đăng ký khóa học trước khi cập nhật tiến độ."
         )
-        db.add(enrollment)
-        db.flush()
 
     progress = db.query(CourseLessonProgress).filter(
         CourseLessonProgress.course_id == id,
@@ -848,6 +1124,12 @@ def update_single_lesson(
         lesson.content = data.content
     if data.duration_minutes is not None and data.duration_minutes > 0:
         lesson.duration_minutes = data.duration_minutes
+    if data.learning_objectives is not None:
+        lesson.learning_objectives = data.learning_objectives
+    if data.challenge is not None:
+        lesson.challenge = data.challenge
+    if data.tips is not None:
+        lesson.tips = data.tips
 
     db.commit()
     db.refresh(lesson)
