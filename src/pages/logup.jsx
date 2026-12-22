@@ -4,7 +4,7 @@ import { useToast } from "../context/ToastContext";
 import ThemeToggle from "../components/ThemeToggle";
 
 export default function Logup_page({ onNavigate }) {
-  const { currentUser, register, loginDemo, loginWithGoogle } = useAuth();
+  const { currentUser, register, loginWithGoogle } = useAuth();
   const { addToast } = useToast();
 
   const [name, setName] = useState("");
@@ -525,20 +525,6 @@ export default function Logup_page({ onNavigate }) {
             <span className="font-bold">Google</span>
           </button>
 
-        </div>
-
-        {/* Nút đăng nhập Demo 1-chạm */}
-        <div className="mt-3">
-          <button
-            type="button"
-            onClick={() => {
-              loginDemo();
-              if (onNavigate) onNavigate("home");
-            }}
-            className="btn btn-sm btn-ghost w-full border border-dashed border-primary/40 text-primary hover:bg-primary/10 text-xs font-bold rounded-lg"
-          >
-            ⚡ Đăng nhập dùng thử ngay (Tài khoản Demo)
-          </button>
         </div>
 
         {/* Chuyển sang Đăng nhập */}

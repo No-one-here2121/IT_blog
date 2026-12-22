@@ -153,7 +153,7 @@ export function parseRouteFromLocation() {
 }
 
 function AppContent() {
-  const { loginDemo, requireAuth, currentUser } = useAuth();
+  const { requireAuth, currentUser } = useAuth();
 
   const initialRoute = parseRouteFromLocation();
   const [currentPage, setCurrentPage] = useState(() => {
@@ -240,13 +240,10 @@ function AppContent() {
     }
   }, [currentUser, currentPage, navigateTo]);
 
-  // Xử lý các query param đặc biệt như demoLogin hoặc modal
+  // Xử lý các query param đặc biệt như modal hoặc scroll
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.get("demoLogin") === "true" && !currentUser) {
-        loginDemo();
-      }
       if (params.get("modal") === "true") {
         setTimeout(() => {
           requireAuth(() => {}, "Vui lòng đăng nhập để bình luận bài viết!");
@@ -261,7 +258,7 @@ function AppContent() {
     } catch (e) {
       console.error(e);
     }
-  }, [currentUser, loginDemo, requireAuth]);
+  }, [requireAuth]);
 
 
 

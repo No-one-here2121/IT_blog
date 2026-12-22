@@ -53,23 +53,39 @@ def seed():
                 db.flush()
             role_map[name] = role
 
-        # 2. Seed Superuser Admin
-        print(f"  -> Nạp tài khoản Admin: {settings.FIRST_SUPERUSER_EMAIL}...")
-        admin = db.query(User).filter(User.email == settings.FIRST_SUPERUSER_EMAIL).first()
+        # 2. Seed Superuser Admin from .env (FIRST_SUPERUSER_*)
+        admin_email = settings.FIRST_SUPERUSER_EMAIL.lower().strip()
+        admin_username = settings.FIRST_SUPERUSER_USERNAME.lower().strip()
+        admin_password = settings.FIRST_SUPERUSER_PASSWORD.strip()
+        print(f"  -> Nạp tài khoản Admin: {admin_email}...")
+        admin = db.query(User).filter(
+            (User.email == admin_email) | (User.username == admin_username)
+        ).first()
         if not admin:
             admin = User(
-                email=settings.FIRST_SUPERUSER_EMAIL,
-                username=settings.FIRST_SUPERUSER_USERNAME,
+                email=admin_email,
+                username=admin_username,
                 name="Quản Trị Viên IT Blog",
-                hashed_password=get_password_hash(settings.FIRST_SUPERUSER_PASSWORD),
+                hashed_password=get_password_hash(admin_password),
                 avatar="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
                 bio="Quản trị viên hệ thống IT Blog Platform. Phụ trách kiểm duyệt và phát triển hạ tầng kỹ thuật.",
                 is_superuser=True,
-                is_active=True
+                is_active=True,
+                is_verified=True,
             )
             admin.roles.append(role_map["admin"])
             admin.roles.append(role_map["author"])
             db.add(admin)
+            db.flush()
+        else:
+            admin.email = admin_email
+            admin.username = admin_username
+            admin.hashed_password = get_password_hash(admin_password)
+            admin.is_superuser = True
+            admin.is_active = True
+            admin.is_verified = True
+            if role_map["admin"] not in admin.roles:
+                admin.roles.append(role_map["admin"])
             db.flush()
 
         # 3. Seed Demo Author

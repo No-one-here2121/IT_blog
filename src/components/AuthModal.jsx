@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 
 export default function AuthModal() {
-  const { authModalOpen, modalMessage, closeAuthModal, login, loginDemo, register, loginWithGoogle } = useAuth();
+  const { authModalOpen, modalMessage, closeAuthModal, login, register, loginWithGoogle } = useAuth();
   const [tab, setTab] = useState("login"); // 'login' | 'register'
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -105,43 +105,6 @@ export default function AuthModal() {
                 <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
               </svg>
               <span className="text-[11px] font-bold">Google</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Nút Đăng nhập Nhanh Demo theo từng vai trò */}
-        <div className="space-y-1.5 mb-3">
-          <p className="text-[11px] font-bold text-base-content/60 flex items-center gap-1">
-            <span>⚡</span>
-            <span>Đăng nhập trải nghiệm theo vai trò:</span>
-          </p>
-          <div className="grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              onClick={() => loginDemo("admin")}
-              className="btn btn-xs btn-outline btn-primary font-bold py-1.5 h-auto flex flex-col gap-0.5 cursor-pointer"
-              title="Quản trị viên toàn quyền & Xuất Markdown"
-            >
-              <span className="text-xs">👑</span>
-              <span className="text-[10px]">Admin</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => loginDemo("moderator")}
-              className="btn btn-xs btn-outline btn-secondary font-bold py-1.5 h-auto flex flex-col gap-0.5 cursor-pointer"
-              title="Kiểm duyệt viên nội dung"
-            >
-              <span className="text-xs">🛡️</span>
-              <span className="text-[10px]">Moderator</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => loginDemo("user")}
-              className="btn btn-xs btn-outline font-bold py-1.5 h-auto flex flex-col gap-0.5 cursor-pointer"
-              title="Thành viên / Tác giả thông thường"
-            >
-              <span className="text-xs">👤</span>
-              <span className="text-[10px]">Member</span>
             </button>
           </div>
         </div>

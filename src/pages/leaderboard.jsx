@@ -55,7 +55,7 @@ const PLATFORM_BADGES = [
 ];
 
 export default function LeaderboardPage({ onNavigate }) {
-  const { currentUser, requireAuth, loginDemo, isAdmin } = useAuth();
+  const { currentUser, requireAuth, isAdmin } = useAuth();
   const { addToast } = useToast();
   const [leaderboard, setLeaderboard] = useState(DEFAULT_LEADERBOARD);
   const [badges, setBadges] = useState(PLATFORM_BADGES);
@@ -214,13 +214,6 @@ export default function LeaderboardPage({ onNavigate }) {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => loginDemo("user")}
-              className="btn btn-xs btn-outline border-base-300 font-bold"
-            >
-              ⚡ Demo 1-chạm
-            </button>
             <button
               type="button"
               onClick={() => requireAuth(() => {}, "Vui lòng đăng nhập để kiểm tra thứ hạng của bạn!")}

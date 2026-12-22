@@ -77,7 +77,7 @@ const FALLBACK_USERS = [
 
 export default function ModerationPage({ onNavigate, onSelectPost, initialTab = "settings" }) {
   const { pendingPosts, approvedPosts, rejectedPosts, approvePost, rejectPost, deletePost, getAuthor } = useBlog();
-  const { currentUser, loginDemo, logout, isAdmin, isModerator } = useAuth();
+  const { currentUser, logout, isAdmin, isModerator } = useAuth();
 
   const canAccessModeration = Boolean(isAdmin || isModerator);
   const { addToast } = useToast();
@@ -191,6 +191,15 @@ export default function ModerationPage({ onNavigate, onSelectPost, initialTab = 
   const [userSearch, setUserSearch] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState("all");
   const [updatingUserId, setUpdatingUserId] = useState(null);
+  const [showCreateUserModal, setShowCreateUserModal] = useState(false);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [newUserForm, setNewUserForm] = useState({
+    name: "",
+    username: "",
+    email: "",
+    password: "",
+    role: "moderator",
+  });
 
   const loadAds = () => {
     setLoadingAds(true);
@@ -768,36 +777,11 @@ ${mdRows}
     try {
       await api.moderation.updateUserRole(userId, targetRole);
       setUsersList((prev) =>
-        prev.map((u) => {
-          if (u.id === userId) {
-            const newRoles =
-              targetRole === "admin"
-                ? ["admin", "moderator", "user"]
-                : targetRole === "moderator"
-                ? ["moderator", "user"]
-                : ["user"];
-            return { ...u, roles: newRoles };
-          }
-          return u;
-        })
+        prev.map((u) => (u.id === userId ? { ...u, roles: [targetRole] } : u))
       );
       addToast(`Đã cập nhật vai trò thành viên sang "${targetRole}"! 🛡️`, "success");
-    } catch {
-      setUsersList((prev) =>
-        prev.map((u) => {
-          if (u.id === userId) {
-            const newRoles =
-              targetRole === "admin"
-                ? ["admin", "moderator", "user"]
-                : targetRole === "moderator"
-                ? ["moderator", "user"]
-                : ["user"];
-            return { ...u, roles: newRoles };
-          }
-          return u;
-        })
-      );
-      addToast(`Đã cập nhật vai trò thành viên sang "${targetRole}"! 🛡️`, "success");
+    } catch (err) {
+      addToast(err?.message || "Không thể cập nhật vai trò người dùng.", "error");
     } finally {
       setUpdatingUserId(null);
     }
@@ -812,17 +796,52 @@ ${mdRows}
         prev.map((u) => (u.id === userId ? { ...u, is_active: nextStatus } : u))
       );
       addToast(
-        nextStatus ? "Đã duyệt và kích hoạt tài khoản thành viên thành công! 🎉" : "Đã tạm khóa tài khoản thành viên! 🔴",
+        nextStatus ? "Đã kích hoạt tài khoản thành viên thành công! 🎉" : "Đã tạm khóa tài khoản thành viên! 🔴",
         nextStatus ? "success" : "warning"
       );
-    } catch {
-      setUsersList((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, is_active: nextStatus } : u))
-      );
-      addToast(
-        nextStatus ? "Đã duyệt và kích hoạt tài khoản thành viên thành công! 🎉" : "Đã tạm khóa tài khoản thành viên! 🔴",
-        nextStatus ? "success" : "warning"
-      );
+    } catch (err) {
+      addToast(err?.message || "Không thể cập nhật trạng thái tài khoản.", "error");
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
+  const handleCreateUser = async (e) => {
+    e.preventDefault();
+    setCreatingUser(true);
+    try {
+      const created = await api.moderation.createUser({
+        name: newUserForm.name.trim(),
+        username: newUserForm.username.trim().toLowerCase(),
+        email: newUserForm.email.trim().toLowerCase(),
+        password: newUserForm.password,
+        role: newUserForm.role,
+      });
+      setUsersList((prev) => [created, ...prev]);
+      setShowCreateUserModal(false);
+      setNewUserForm({ name: "", username: "", email: "", password: "", role: "moderator" });
+      addToast(`Đã tạo tài khoản "${created.username}" (${newUserForm.role}) thành công!`, "success");
+    } catch (err) {
+      addToast(err?.message || "Không thể tạo tài khoản mới.", "error");
+    } finally {
+      setCreatingUser(false);
+    }
+  };
+
+  const handleDeleteUser = async (user) => {
+    const postWarn = user.posts_count > 0
+      ? `\n\nCảnh báo: ${user.posts_count} bài viết của tài khoản này cũng sẽ bị xóa vĩnh viễn.`
+      : "";
+    if (!window.confirm(`Bạn có chắc muốn xóa tài khoản "${user.name}" (@${user.username})?${postWarn}`)) {
+      return;
+    }
+    setUpdatingUserId(user.id);
+    try {
+      await api.moderation.deleteUser(user.id);
+      setUsersList((prev) => prev.filter((u) => u.id !== user.id));
+      addToast(`Đã xóa tài khoản "${user.username}".`, "success");
+    } catch (err) {
+      addToast(err?.message || "Không thể xóa tài khoản.", "error");
     } finally {
       setUpdatingUserId(null);
     }
@@ -1058,15 +1077,6 @@ ${mdRows}
               className="btn btn-primary w-full text-white font-bold text-sm rounded-xl shadow-sm"
             >
               🔑 Đăng nhập tài khoản Quản trị
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                await loginDemo();
-              }}
-              className="btn btn-outline btn-secondary w-full font-bold text-sm rounded-xl gap-2"
-            >
-              <span>⚡</span> Đăng nhập nhanh Admin Demo (1-chạm)
             </button>
             <button
               type="button"
@@ -3054,6 +3064,16 @@ ${mdRows}
               >
                 🔄
               </button>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateUserModal(true)}
+                  className="btn btn-sm btn-primary text-white rounded-xl text-xs font-bold"
+                >
+                  + Tạo tài khoản
+                </button>
+              )}
             </div>
           </div>
 
@@ -3178,8 +3198,8 @@ ${mdRows}
 
                           <td className="text-right">
                             <div className="flex items-center justify-end gap-1.5">
-                              {/* Phân quyền vai trò */}
-                              {!isSuper && !isCurrent && (
+                              {/* Phân quyền vai trò (Admin only) */}
+                              {isAdmin && !isSuper && !isCurrent && (
                                 <button
                                   type="button"
                                   disabled={updatingUserId === user.id}
@@ -3195,8 +3215,8 @@ ${mdRows}
                                 </button>
                               )}
 
-                              {/* Khóa / Duyệt & Mở khóa tài khoản */}
-                              {!isSuper && !isCurrent && (
+                              {/* Khóa / Mở khóa tài khoản (Admin only) */}
+                              {isAdmin && !isSuper && !isCurrent && (
                                 <button
                                   type="button"
                                   disabled={updatingUserId === user.id}
@@ -3206,9 +3226,22 @@ ${mdRows}
                                       ? "btn-ghost text-error hover:bg-error/10 border border-error/20"
                                       : "btn-success text-white hover:scale-105 transition-transform"
                                   }`}
-                                  title={user.is_active ? "Khóa tài khoản" : "Duyệt & Kích hoạt tài khoản"}
+                                  title={user.is_active ? "Khóa tài khoản" : "Kích hoạt tài khoản"}
                                 >
-                                  {user.is_active ? "🔴 Khóa" : "✅ Duyệt"}
+                                  {user.is_active ? "🔴 Khóa" : "✅ Mở khóa"}
+                                </button>
+                              )}
+
+                              {/* Xóa tài khoản (Admin only) */}
+                              {isAdmin && !isSuper && !isCurrent && (
+                                <button
+                                  type="button"
+                                  disabled={updatingUserId === user.id}
+                                  onClick={() => handleDeleteUser(user)}
+                                  className="btn btn-xs btn-ghost text-error hover:bg-error/10 rounded-lg font-semibold"
+                                  title="Xóa tài khoản"
+                                >
+                                  🗑️ Xóa
                                 </button>
                               )}
 
@@ -3819,6 +3852,104 @@ ${mdRows}
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Tạo tài khoản Moderator / User (Admin only) */}
+      {showCreateUserModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowCreateUserModal(false); }}
+        >
+          <div className="bg-base-100 rounded-3xl border border-base-300 shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-base-200 pb-3">
+              <h3 className="font-bold text-base text-base-content">Tạo tài khoản mới</h3>
+              <button
+                type="button"
+                onClick={() => setShowCreateUserModal(false)}
+                className="btn btn-xs btn-circle btn-ghost"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateUser} className="space-y-3 text-xs">
+              <div>
+                <label className="label font-bold text-xs pb-1">Họ và tên</label>
+                <input
+                  type="text"
+                  required
+                  value={newUserForm.name}
+                  onChange={(e) => setNewUserForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="Nguyễn Văn Mod"
+                  className="input input-sm input-bordered w-full rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="label font-bold text-xs pb-1">Username</label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  value={newUserForm.username}
+                  onChange={(e) => setNewUserForm((p) => ({ ...p, username: e.target.value }))}
+                  placeholder="mod_team"
+                  className="input input-sm input-bordered w-full rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="label font-bold text-xs pb-1">Email</label>
+                <input
+                  type="email"
+                  required
+                  value={newUserForm.email}
+                  onChange={(e) => setNewUserForm((p) => ({ ...p, email: e.target.value }))}
+                  placeholder="mod@khong-phai-scam.io.vn"
+                  className="input input-sm input-bordered w-full rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="label font-bold text-xs pb-1">Mật khẩu (tối thiểu 6 ký tự)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newUserForm.password}
+                  onChange={(e) => setNewUserForm((p) => ({ ...p, password: e.target.value }))}
+                  placeholder="••••••••"
+                  className="input input-sm input-bordered w-full rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="label font-bold text-xs pb-1">Vai trò</label>
+                <select
+                  value={newUserForm.role}
+                  onChange={(e) => setNewUserForm((p) => ({ ...p, role: e.target.value }))}
+                  className="select select-sm select-bordered w-full rounded-xl font-semibold"
+                >
+                  <option value="moderator">Kiểm duyệt viên (Moderator)</option>
+                  <option value="user">Thành viên (User)</option>
+                  <option value="author">Tác giả (Author)</option>
+                  <option value="admin">Quản trị viên (Admin)</option>
+                </select>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-base-200">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateUserModal(false)}
+                  className="btn btn-sm btn-ghost rounded-xl"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingUser}
+                  className="btn btn-sm btn-primary text-white font-bold rounded-xl"
+                >
+                  {creatingUser ? <span className="loading loading-spinner loading-xs"></span> : "Tạo tài khoản"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

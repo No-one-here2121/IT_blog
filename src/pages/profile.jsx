@@ -6,7 +6,7 @@ import { api } from "../services/api";
 import PostCard from "../components/PostCard";
 
 export default function ProfilePage({ onNavigate, onSelectPost, onEditPost, authorId, initialTab }) {
-  const { currentUser, updateProfile, users, toggleFollow, requireAuth, loginDemo, isAdmin } = useAuth();
+  const { currentUser, updateProfile, users, toggleFollow, requireAuth, isAdmin } = useAuth();
   const { posts, deletePost, toggleBookmark } = useBlog();
   const { addToast } = useToast();
 
@@ -908,39 +908,6 @@ export default function ProfilePage({ onNavigate, onSelectPost, onEditPost, auth
             <p className="text-sm text-base-content/70 leading-relaxed">
               Bạn cần đăng nhập để quản lý trang cá nhân, xem các bài viết đã lưu, hồ sơ ứng tuyển việc làm và theo dõi biểu đồ đóng góp của mình.
             </p>
-          </div>
-
-          {/* Quick Demo Logins */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-base-200/50 border border-base-300/80 space-y-3">
-            <span className="text-xs font-bold text-base-content uppercase tracking-wider block">
-              ⚡ Trải nghiệm nhanh với tài khoản Demo (1 chạm):
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                onClick={() => loginDemo("user")}
-                className="btn btn-outline border-base-300 hover:border-primary text-xs font-bold rounded-xl py-2 h-auto flex flex-col items-center gap-0.5"
-              >
-                <span>👤 Thành viên Kỹ sư</span>
-                <span className="text-[10px] text-base-content/50 font-normal">Quản lý bài viết cá nhân</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => loginDemo("moderator")}
-                className="btn btn-outline border-base-300 hover:border-secondary text-xs font-bold rounded-xl py-2 h-auto flex flex-col items-center gap-0.5"
-              >
-                <span>🛡️ Kiểm duyệt viên</span>
-                <span className="text-[10px] text-base-content/50 font-normal">Hồ sơ kiểm duyệt</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => loginDemo("admin")}
-                className="btn btn-outline border-base-300 hover:border-amber-500 text-xs font-bold rounded-xl py-2 h-auto flex flex-col items-center gap-0.5"
-              >
-                <span>👑 Quản trị viên (Admin)</span>
-                <span className="text-[10px] text-base-content/50 font-normal">Toàn quyền hệ thống</span>
-              </button>
-            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">

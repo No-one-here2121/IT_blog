@@ -469,6 +469,12 @@ const wsUrl = `${base}/notifications/ws?token=${token}`;
       return request(`/admin/users${qs ? `?${qs}` : ""}`);
     },
 
+    createUser: (data) =>
+      request("/admin/users", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+
     updateUserRole: (userId, role) =>
       request(`/admin/users/${userId}/role`, {
         method: "PUT",
@@ -479,6 +485,11 @@ const wsUrl = `${base}/notifications/ws?token=${token}`;
       request(`/admin/users/${userId}/status`, {
         method: "PUT",
         body: JSON.stringify({ is_active: isActive }),
+      }),
+
+    deleteUser: (userId) =>
+      request(`/admin/users/${userId}`, {
+        method: "DELETE",
       }),
   },
 

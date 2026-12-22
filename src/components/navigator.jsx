@@ -81,7 +81,7 @@ const getNotificationVisual = (type) => {
 };
 
 export default function Navbar({ onNavigate, currentPage = "home" }) {
-  const { currentUser, logout, requireAuth, isAdmin, loginDemo } = useAuth();
+  const { currentUser, logout, requireAuth, isAdmin } = useAuth();
   const { searchQuery, setSearchQuery, pendingPosts, posts } = useBlog();
 
   const canAccessModeration = Boolean(
@@ -89,10 +89,6 @@ export default function Navbar({ onNavigate, currentPage = "home" }) {
       currentUser.role === "admin" ||
       currentUser.role === "moderator" ||
       currentUser.is_superuser ||
-      currentUser.id === "demo_user" ||
-      String(currentUser.id) === "1" ||
-      currentUser.email === "admin@itblog.dev" ||
-      currentUser.username === "admin" ||
       (Array.isArray(currentUser.roles) && (
         currentUser.roles.includes("admin") ||
         currentUser.roles.includes("moderator") ||
@@ -1504,49 +1500,6 @@ ${rows}
           ) : (
             /* Chưa đăng nhập: Nút Đăng nhập & Đăng ký */
             <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-              <div className="dropdown dropdown-end">
-                <button
-                  tabIndex={0}
-                  type="button"
-                  className="btn btn-xs sm:btn-sm btn-outline btn-warning font-bold flex items-center gap-1 rounded-xl px-2 sm:px-2.5"
-                  title="Trải nghiệm nhanh các vai trò Demo"
-                >
-                  <Sparkles size={14} className="text-amber-500 shrink-0" /> <span>Demo</span>
-                </button>
-                <div tabIndex={0} className="dropdown-content z-50 menu p-2 shadow-2xl bg-base-100 rounded-2xl border border-base-300 w-56 text-xs space-y-1 mt-1">
-                  <p className="font-bold text-[11px] text-base-content/60 px-2 py-1">Chọn vai trò trải nghiệm:</p>
-                  <button
-                    type="button"
-                    onClick={() => loginDemo("admin")}
-                    className="flex items-center justify-between p-2 rounded-xl hover:bg-primary/10 hover:text-primary transition-colors text-left w-full cursor-pointer"
-                  >
-                    <div>
-                      <span className="font-bold flex items-center gap-1.5 text-primary"><ShieldCheck size={14} className="text-primary shrink-0" /> Quản trị viên (Admin)</span>
-                      <span className="text-[10px] text-base-content/60">Toàn quyền, xóa feed, xuất md</span>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => loginDemo("moderator")}
-                    className="flex items-center justify-between p-2 rounded-xl hover:bg-secondary/10 hover:text-secondary transition-colors text-left w-full cursor-pointer"
-                  >
-                    <div>
-                      <span className="font-bold flex items-center gap-1.5 text-secondary"><ShieldCheck size={14} className="text-secondary shrink-0" /> Kiểm duyệt viên (Mod)</span>
-                      <span className="text-[10px] text-base-content/60">Duyệt bài, xóa feed, không xuất md</span>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => loginDemo("user")}
-                    className="flex items-center justify-between p-2 rounded-xl hover:bg-base-200 transition-colors text-left w-full cursor-pointer"
-                  >
-                    <div>
-                      <span className="font-bold flex items-center gap-1.5 text-base-content"><User size={14} className="text-base-content/80 shrink-0" /> Thành viên (User)</span>
-                      <span className="text-[10px] text-base-content/60">Đọc, viết bài, like & lưu</span>
-                    </div>
-                  </button>
-                </div>
-              </div>
               <button
                 onClick={() => onNavigate && onNavigate("login")}
                 className="btn btn-xs sm:btn-sm btn-ghost font-semibold text-base-content px-2 sm:px-2.5 shrink-0"

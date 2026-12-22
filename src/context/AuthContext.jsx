@@ -296,40 +296,6 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const loginDemo = async (role = "admin") => {
-    let email = "admin@itblog.dev";
-    let password = "AdminPassword123!";
-    let roleLabel = "Quản trị viên (Admin) 👑";
-
-    if (role === "moderator") {
-      email = "mod@itblog.dev";
-      password = "ModPassword123!";
-      roleLabel = "Kiểm duyệt viên (Moderator) 🛡️";
-    } else if (role === "user") {
-      email = "hoang.dev@itblog.vn";
-      password = "DevPassword123!";
-      roleLabel = "Thành viên Kỹ sư (User) 👤";
-    }
-
-    try {
-      const data = await api.auth.login(email, password);
-      if (data?.user) {
-        const normalized = normalizeUser(data.user);
-        setCurrentUser(normalized);
-        setAuthModalOpen(false);
-        addToast(`Đã đăng nhập thành công vai trò: ${roleLabel}`, "success");
-        setTimeout(() => executePendingAction(), 100);
-        return true;
-      }
-    } catch (err) {
-      addToast(err?.message || "Không thể đăng nhập tài khoản thử nghiệm trên máy chủ.", "error");
-    }
-    return false;
-  };
-
-  /**
-   * Dang xuat tai khoan
-   */
   const logout = () => {
     try {
       api.auth.logout();
@@ -407,9 +373,6 @@ export function AuthProvider({ children }) {
     currentUser && (
       currentUser.role === "admin" ||
       currentUser.is_superuser ||
-      currentUser.id === "demo_admin" ||
-      currentUser.email === "admin@itblog.dev" ||
-      currentUser.username === "admin" ||
       (Array.isArray(currentUser.roles) && (
         currentUser.roles.includes("admin") ||
         currentUser.roles.some((r) =>
@@ -423,9 +386,6 @@ export function AuthProvider({ children }) {
     currentUser && (
       isAdmin ||
       currentUser.role === "moderator" ||
-      currentUser.id === "demo_moderator" ||
-      currentUser.email === "mod@itblog.dev" ||
-      currentUser.username === "mod_dev" ||
       (Array.isArray(currentUser.roles) && (
         currentUser.roles.includes("moderator") ||
         currentUser.roles.some((r) =>
@@ -449,7 +409,6 @@ export function AuthProvider({ children }) {
         requireAuth,
         closeAuthModal,
         login,
-        loginDemo,
         register,
         loginWithGoogle,
         logout,

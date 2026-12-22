@@ -1,9 +1,11 @@
+import re
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, or_
 
 from app.core.database import get_db
+from app.core.security import get_password_hash
 from datetime import datetime, timezone
 from app.models.moderation import Report, ReportStatus, BugReport, BugReportStatus, AuditLog
 from app.models.post import Post, PostStatus
@@ -21,6 +23,7 @@ from app.schemas.moderation import (
     AuditLogResponse,
     AdminStatsResponse,
     AdminUserResponse,
+    AdminUserCreate,
     AdminUserRoleUpdate,
     AdminUserStatusUpdate
 )
@@ -499,6 +502,90 @@ def get_admin_users(
     return results
 
 
+ALLOWED_ADMIN_ROLES = {"admin", "moderator", "author", "user"}
+
+
+def _get_or_create_role(db: Session, role_name: str) -> Role:
+    clean_role = role_name.lower().strip()
+    if clean_role not in ALLOWED_ADMIN_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Vai trò '{clean_role}' không hợp lệ. Các vai trò hợp lệ: {', '.join(sorted(ALLOWED_ADMIN_ROLES))}."
+        )
+    role_obj = db.query(Role).filter(Role.name == clean_role).first()
+    if not role_obj:
+        role_obj = Role(name=clean_role, description=f"Role {clean_role}")
+        db.add(role_obj)
+        db.flush()
+    return role_obj
+
+
+@router.post("/admin/users", response_model=AdminUserResponse, status_code=status.HTTP_201_CREATED)
+def create_admin_user(
+    user_in: AdminUserCreate,
+    db: Session = Depends(get_db),
+    _user=Depends(require_role("admin"))
+):
+    """
+    Create a new user or moderator account (Admin only).
+    """
+    clean_email = (user_in.email or "").lower().strip()
+    if not clean_email or "@" not in clean_email:
+        raise HTTPException(status_code=400, detail="Email không hợp lệ.")
+
+    clean_username = (user_in.username or "").lower().strip()
+    if len(clean_username) < 3 or not re.match(r"^[a-zA-Z0-9_.-]+$", clean_username):
+        raise HTTPException(status_code=400, detail="Username phải từ 3 ký tự và chỉ chứa chữ, số, _, -, .")
+
+    clean_name = (user_in.name or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Họ và tên không được để trống.")
+
+    clean_password = (user_in.password or "").strip()
+    if len(clean_password) < 6:
+        raise HTTPException(status_code=400, detail="Mật khẩu phải có ít nhất 6 ký tự.")
+
+    if db.query(User).filter(User.email == clean_email).first():
+        raise HTTPException(status_code=400, detail="Email này đã được đăng ký.")
+    if db.query(User).filter(User.username == clean_username).first():
+        raise HTTPException(status_code=400, detail="Username này đã tồn tại.")
+
+    role_obj = _get_or_create_role(db, user_in.role or "moderator")
+
+    new_user = User(
+        email=clean_email,
+        username=clean_username,
+        name=clean_name,
+        hashed_password=get_password_hash(clean_password),
+        avatar=f"https://api.dicebear.com/7.x/bottts/svg?seed={clean_username}",
+        bio=(user_in.bio or "").strip() or None,
+        is_active=True,
+        is_verified=True,
+        is_superuser=False,
+    )
+    new_user.roles = [role_obj]
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+
+    log_audit(db, _user.id, "create_user", "user", new_user.id, f"Tạo tài khoản {new_user.username} ({role_obj.name})")
+    db.commit()
+
+    return AdminUserResponse(
+        id=new_user.id,
+        username=new_user.username,
+        name=new_user.name,
+        email=new_user.email,
+        avatar=new_user.avatar,
+        bio=new_user.bio,
+        is_active=new_user.is_active,
+        is_superuser=new_user.is_superuser,
+        roles=[r.name for r in new_user.roles],
+        posts_count=0,
+        created_at=new_user.created_at
+    )
+
+
 @router.put("/admin/users/{user_id}/role")
 def update_user_role(
     user_id: int,
@@ -520,28 +607,17 @@ def update_user_role(
         )
 
     role_name = role_in.role.lower().strip()
-    ALLOWED_ROLES = {"admin", "moderator", "author", "user"}
-    if role_name not in ALLOWED_ROLES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Vai trò '{role_name}' không hợp lệ. Các vai trò hợp lệ: {', '.join(sorted(ALLOWED_ROLES))}."
-        )
-
     if _user.id == target_user.id and role_name != "admin":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Bạn không thể tự hạ cấp vai trò quản trị viên của chính mình."
         )
 
-    role_obj = db.query(Role).filter(Role.name == role_name).first()
-    if not role_obj:
-        role_obj = Role(name=role_name, description=f"Role {role_name}")
-        db.add(role_obj)
-        db.flush()
-
+    role_obj = _get_or_create_role(db, role_name)
     target_user.roles = [role_obj]
+    log_audit(db, _user.id, "update_user_role", "user", target_user.id, f"Đổi vai trò sang {role_obj.name}")
     db.commit()
-    return {"message": f"Đã cập nhật vai trò thành công cho {target_user.name}", "role": role_name}
+    return {"message": f"Đã cập nhật vai trò thành công cho {target_user.name}", "role": role_obj.name}
 
 
 @router.put("/admin/users/{user_id}/status")
@@ -549,10 +625,10 @@ def update_user_status(
     user_id: int,
     status_in: AdminUserStatusUpdate,
     db: Session = Depends(get_db),
-    _user=Depends(require_role("admin", "moderator"))
+    _user=Depends(require_role("admin"))
 ):
     """
-    Activate or suspend a user account.
+    Activate or suspend a user account (Admin only).
     """
     target_user = db.query(User).filter(User.id == user_id).first()
     if not target_user:
@@ -573,6 +649,40 @@ def update_user_status(
     target_user.is_active = status_in.is_active
     db.commit()
     return {"message": "Đã cập nhật trạng thái người dùng thành công", "is_active": target_user.is_active}
+
+
+@router.delete("/admin/users/{user_id}")
+def delete_admin_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    _user=Depends(require_role("admin"))
+):
+    """
+    Delete a user or moderator account (Admin only).
+    Note: Posts authored by this user cascade-delete via User.posts relationship.
+    """
+    target_user = db.query(User).filter(User.id == user_id).first()
+    if not target_user:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng này.")
+
+    if target_user.is_superuser:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Không thể xóa tài khoản Quản trị viên tối cao."
+        )
+
+    if _user.id == target_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Bạn không thể tự xóa tài khoản của chính mình."
+        )
+
+    deleted_name = target_user.name
+    deleted_username = target_user.username
+    db.delete(target_user)
+    log_audit(db, _user.id, "delete_user", "user", user_id, f"Xóa tài khoản {deleted_username}")
+    db.commit()
+    return {"message": f"Đã xóa tài khoản {deleted_name} thành công.", "id": user_id}
 
 
 

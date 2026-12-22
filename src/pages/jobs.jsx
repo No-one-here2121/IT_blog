@@ -89,7 +89,7 @@ const INITIAL_JOBS = [
 const POPULAR_SKILL_TAGS = ["Tất cả", "Python", "FastAPI", "React", "TypeScript", "Docker", "Kubernetes", "Node.js", "AWS"];
 
 export default function JobsPage({ onNavigate, params }) {
-  const { requireAuth, currentUser, loginDemo, isAdmin } = useAuth();
+  const { requireAuth, currentUser, isAdmin } = useAuth();
   const { addToast } = useToast();
   const [jobs, setJobs] = useState(INITIAL_JOBS);
   const [searchTerm, setSearchTerm] = useState("");
@@ -1463,10 +1463,10 @@ ${rows}
                 </span>
                 <button
                   type="button"
-                  onClick={() => loginDemo()}
+                  onClick={() => requireAuth(() => {}, "Vui lòng đăng nhập để đăng tin tuyển dụng.")}
                   className="btn btn-xs btn-primary text-white font-bold shrink-0"
                 >
-                  ⚡ Đăng nhập Demo 1 chạm
+                  Đăng nhập
                 </button>
               </div>
             )}

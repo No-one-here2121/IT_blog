@@ -103,6 +103,15 @@ class AdminUserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class AdminUserCreate(BaseModel):
+    email: str
+    username: str
+    name: str
+    password: str
+    role: str = "moderator"
+    bio: Optional[str] = None
+
+
 class AdminUserRoleUpdate(BaseModel):
     role: str
 

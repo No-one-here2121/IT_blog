@@ -156,7 +156,7 @@ jobs:
 ];
 
 export default function CreatePostPage({ editPostData, onNavigate, onPostCreated }) {
-  const { currentUser, loginDemo, requireAuth, isAdmin, isModerator } = useAuth();
+  const { currentUser, requireAuth, isAdmin, isModerator } = useAuth();
   const { createPost, updatePost } = useBlog();
 
   const isEditing = !!editPostData;
@@ -563,49 +563,6 @@ ${content}
             <p className="text-sm sm:text-base text-base-content/70 leading-relaxed">
               Bạn cần đăng nhập tài khoản để biên soạn, xem trước trực tiếp và xuất bản bài viết kỹ thuật lên cộng đồng lập trình viên <strong>IT Blog Platform</strong>.
             </p>
-          </div>
-
-          {/* Quick Demo Access by Roles */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-base-200/50 border border-base-300/80 space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-xs font-bold text-base-content uppercase tracking-wider flex items-center gap-1.5">
-                <span>⚡</span>
-                <span>Trải nghiệm nhanh với các vai trò mẫu (1 chạm):</span>
-              </span>
-              <span className="text-[11px] text-base-content/50">Không yêu cầu nhập mật khẩu</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <button
-                type="button"
-                onClick={() => loginDemo("user")}
-                className="btn btn-outline border-base-300 hover:border-primary hover:bg-primary/5 text-xs font-bold rounded-xl py-2.5 h-auto flex flex-col items-center gap-1 transition-all"
-              >
-                <span className="text-base">👤</span>
-                <span className="text-base-content font-bold">Thành viên Kỹ sư</span>
-                <span className="text-[10px] text-base-content/60 font-normal">Quyền viết & đăng bài</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => loginDemo("moderator")}
-                className="btn btn-outline border-base-300 hover:border-secondary hover:bg-secondary/5 text-xs font-bold rounded-xl py-2.5 h-auto flex flex-col items-center gap-1 transition-all"
-              >
-                <span className="text-base">🛡️</span>
-                <span className="text-base-content font-bold">Kiểm duyệt viên</span>
-                <span className="text-[10px] text-base-content/60 font-normal">Duyệt bài & kiểm soát</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => loginDemo("admin")}
-                className="btn btn-outline border-base-300 hover:border-amber-500 hover:bg-amber-500/5 text-xs font-bold rounded-xl py-2.5 h-auto flex flex-col items-center gap-1 transition-all"
-              >
-                <span className="text-base">👑</span>
-                <span className="text-base-content font-bold">Quản trị viên (Admin)</span>
-                <span className="text-[10px] text-base-content/60 font-normal">Toàn quyền hệ thống</span>
-              </button>
-            </div>
           </div>
 
           {/* Features Highlight Grid */}

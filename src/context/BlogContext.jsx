@@ -20,14 +20,6 @@ export function BlogProvider({ children }) {
       user.role === "admin" ||
       user.role === "moderator" ||
       user.is_superuser ||
-      user.id === "demo_admin" ||
-      user.id === "demo_moderator" ||
-      String(user.id) === "1" ||
-      String(user.id) === "11" ||
-      user.email === "admin@itblog.dev" ||
-      user.email === "mod@itblog.dev" ||
-      user.username === "admin" ||
-      user.username === "mod_dev" ||
       (Array.isArray(user.roles) && (
         user.roles.includes("admin") ||
         user.roles.includes("moderator") ||

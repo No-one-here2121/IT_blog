@@ -122,7 +122,7 @@ function generateUniqueId() {
 }
 
 export default function RoadmapsPage({ onNavigate, params }) {
-  const { currentUser, requireAuth, loginDemo, isAdmin } = useAuth();
+  const { currentUser, requireAuth, isAdmin } = useAuth();
   const { addToast } = useToast();
   const [levelFilter, setLevelFilter] = useState("all");
   const [roadmapSearch, setRoadmapSearch] = useState("");
@@ -944,10 +944,10 @@ export default function RoadmapsPage({ onNavigate, params }) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => loginDemo()}
+                  onClick={() => requireAuth(() => {}, "Vui lòng đăng nhập để lưu lộ trình học tập.")}
                   className="btn btn-xs btn-primary text-white font-bold shrink-0"
                 >
-                  ⚡ Đăng nhập Demo 1 chạm
+                  Đăng nhập
                 </button>
               </div>
             )}
