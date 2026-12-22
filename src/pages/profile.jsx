@@ -57,7 +57,7 @@ export default function ProfilePage({ onNavigate, onSelectPost, onEditPost, auth
         }
       })
       .catch(() => {});
-  }, [currentUser?.id]);
+  }, [currentUser]);
 
   useEffect(() => {
     const handleUpdate = () => {
@@ -76,7 +76,7 @@ export default function ProfilePage({ onNavigate, onSelectPost, onEditPost, auth
     };
     window.addEventListener("reading_history_updated", handleUpdate);
     return () => window.removeEventListener("reading_history_updated", handleUpdate);
-  }, [currentUser?.id]);
+  }, [currentUser]);
 
   const handleClearReadingHistory = () => {
     if (window.confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch sử đọc bài viết cá nhân?")) {
@@ -286,13 +286,14 @@ export default function ProfilePage({ onNavigate, onSelectPost, onEditPost, auth
 
   const userQuizzes = useMemo(() => {
     try {
-      const raw = localStorage.getItem("it_blog_quiz_history");
+      const storageKey = `it_blog_quiz_history_${currentUser?.id || "guest"}`;
+      const raw = localStorage.getItem(storageKey);
       const list = raw ? JSON.parse(raw) : [];
       return Array.isArray(list) ? list : [];
     } catch {
       return [];
     }
-  }, []);
+  }, [currentUser]);
 
   const activityMap = useMemo(() => {
     const map = {};
@@ -521,7 +522,7 @@ export default function ProfilePage({ onNavigate, onSelectPost, onEditPost, auth
         ]);
       })
       .finally(() => setLoadingApplications(false));
-  }, [currentUser?.id]);
+  }, [currentUser]);
 
   useEffect(() => {
     if (isOwnProfile || !authorId) return;

@@ -153,28 +153,7 @@ export default function EventsPage({ onNavigate, params }) {
       setEventDescription("");
       setEventOnlineUrl("");
     } catch (err) {
-      console.warn("Backend unavailable, publishing event locally:", err);
-      const fallbackEvent = {
-        id: Date.now(),
-        title: eventTitle.trim(),
-        description: eventDescription.trim() || "Workshop & Hội thảo chia sẻ kỹ thuật chuyên sâu.",
-        organizer: eventOrganizer.trim(),
-        event_type: eventType,
-        start_time: eventStartTime ? new Date(eventStartTime).toISOString() : new Date(Date.now() + 86400000 * 7).toISOString(),
-        location: eventLocation.trim() || "Online qua Zoom",
-        online_url: eventOnlineUrl.trim() || undefined,
-        banner_image: eventBanner.trim() || "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80",
-        status: "upcoming"
-      };
-      setEvents((prev) => [fallbackEvent, ...prev]);
-      addToast(`Đã xuất bản sự kiện "${eventTitle}" thành công! 🎟️`, "success");
-      setShowCreateEventModal(false);
-      setEventTitle("");
-      setEventOrganizer("");
-      setEventStartTime("");
-      setEventDescription("");
-      setEventOnlineUrl("");
-      setEventBanner("");
+      addToast(err?.message || "Không thể xuất bản sự kiện lên máy chủ. Vui lòng thử lại!", "error");
     } finally {
       setIsCreatingEvent(false);
     }
@@ -193,30 +172,28 @@ export default function EventsPage({ onNavigate, params }) {
 
   const handleRegister = (event) => {
     requireAuth(async () => {
-      let reg = null;
       try {
-        reg = await api.events.register(event.id, {
+        const reg = await api.events.register(event.id, {
           full_name: currentUser?.name || "Người tham dự",
           email: currentUser?.email || "attendee@example.com",
           notes: "Đăng ký từ giao diện web IT Blog",
         });
+
+        const newTicket = {
+          id: reg?.id || Date.now(),
+          event_id: event.id,
+          event_title: event.title,
+          start_time: event.start_time,
+          full_name: currentUser?.name || "Người tham dự",
+          email: currentUser?.email || "attendee@example.com",
+          notes: "Vé mời trực tuyến đã được kích hoạt",
+          created_at: new Date().toISOString()
+        };
+        setMyTickets((prev) => [newTicket, ...prev.filter((t) => String(t.event_id) !== String(event.id))]);
+        addToast(`Đăng ký thành công tham gia sự kiện "${event.title}"! Chúng tôi đã ghi nhận vé tham dự của bạn 🎟️`, "success");
       } catch (err) {
-        console.warn("Backend unavailable, registering ticket locally:", err);
+        addToast(err?.message || "Không thể đăng ký tham gia sự kiện lúc này.", "error");
       }
-
-      const newTicket = {
-        id: reg?.id || Date.now(),
-        event_id: event.id,
-        event_title: event.title,
-        start_time: event.start_time,
-        full_name: currentUser?.name || "Người tham dự",
-        email: currentUser?.email || "attendee@example.com",
-        notes: "Vé mời trực tuyến đã được kích hoạt",
-        created_at: new Date().toISOString()
-      };
-      setMyTickets((prev) => [newTicket, ...prev.filter((t) => String(t.event_id) !== String(event.id))]);
-
-      addToast(`Đăng ký thành công tham gia sự kiện "${event.title}"! Chúng tôi đã ghi nhận vé tham dự của bạn 🎟️`, "success");
     }, "Vui lòng đăng nhập để đăng ký tham gia sự kiện!");
   };
 
@@ -226,9 +203,8 @@ export default function EventsPage({ onNavigate, params }) {
       await api.events.cancelRegistration(eventId);
       setMyTickets((prev) => prev.filter((t) => String(t.event_id) !== String(eventId)));
       addToast(`Đã hủy vé tham gia "${eventTitle}".`, "info");
-    } catch {
-      setMyTickets((prev) => prev.filter((t) => String(t.event_id) !== String(eventId)));
-      addToast(`Đã hủy vé tham gia "${eventTitle}".`, "info");
+    } catch (err) {
+      addToast(err?.message || "Không thể hủy vé sự kiện lúc này.", "error");
     }
   };
 

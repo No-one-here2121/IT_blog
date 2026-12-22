@@ -192,14 +192,14 @@ def test_gemini_key_endpoints(client: TestClient, admin_token: str):
     assert len(data["keys"]) == 2
 
     # 2. Get keys status
-    get_resp = client.get("/api/v1/ai/keys")
+    get_resp = client.get("/api/v1/ai/keys", headers=headers)
     assert get_resp.status_code == 200
     get_data = get_resp.json()
     assert get_data["total_keys"] == 2
     assert get_data["keys"][0]["masked_key"].startswith("AIzaSy")
 
     # 3. Test key validation endpoint
-    test_resp = client.post("/api/v1/ai/keys/test", json={"key": "invalid_test_key_xyz"})
+    test_resp = client.post("/api/v1/ai/keys/test", json={"key": "invalid_test_key_xyz"}, headers=headers)
     assert test_resp.status_code == 200
     test_data = test_resp.json()
     assert "valid" in test_data

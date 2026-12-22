@@ -2,6 +2,7 @@ from typing import Optional
 import re
 import secrets
 import hashlib
+import threading
 from urllib.parse import urlencode
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request
@@ -42,6 +43,22 @@ from app.api.deps import get_current_active_user
 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+_REVOKED_TOKENS_LOCK = threading.Lock()
+_REVOKED_REFRESH_TOKENS: set[str] = set()
+_OTP_ATTEMPTS: dict[str, int] = {}
+
+
+def _to_aware_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def _token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -163,7 +180,7 @@ def login(login_in: UserLogin, db: Session = Depends(get_db)):
         or_(User.email == identifier, User.username == identifier)
     ).first()
 
-    if not user or not verify_password(login_in.password, user.hashed_password):
+    if not user or not verify_password(clean_password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Tên đăng nhập hoặc mật khẩu không chính xác."
@@ -194,7 +211,16 @@ def login(login_in: UserLogin, db: Session = Depends(get_db)):
 def refresh_token(token_in: TokenRefresh, db: Session = Depends(get_db)):
     """
     Exchange a valid Refresh Token for a new pair of Access and Refresh Tokens.
+    Rotates and revokes the used Refresh Token to prevent replay attacks.
     """
+    digest = _token_digest(token_in.refresh_token)
+    with _REVOKED_TOKENS_LOCK:
+        if digest in _REVOKED_REFRESH_TOKENS:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Refresh token đã được sử dụng hoặc bị thu hồi."
+            )
+
     payload = decode_token(token_in.refresh_token)
     if not payload or payload.get("type") != "refresh":
         raise HTTPException(
@@ -218,6 +244,9 @@ def refresh_token(token_in: TokenRefresh, db: Session = Depends(get_db)):
             detail="Người dùng không tồn tại hoặc đã bị khóa."
         )
 
+    with _REVOKED_TOKENS_LOCK:
+        _REVOKED_REFRESH_TOKENS.add(digest)
+
     new_access_token = create_access_token(subject=user.id)
     new_refresh_token = create_refresh_token(subject=user.id)
 
@@ -226,6 +255,15 @@ def refresh_token(token_in: TokenRefresh, db: Session = Depends(get_db)):
         refresh_token=new_refresh_token,
         user=UserResponse.model_validate(user)
     )
+
+
+@router.post("/logout", response_model=MessageResponse)
+def logout(token_in: Optional[TokenRefresh] = None):
+    """Revoke refresh token on logout."""
+    if token_in and token_in.refresh_token:
+        with _REVOKED_TOKENS_LOCK:
+            _REVOKED_REFRESH_TOKENS.add(_token_digest(token_in.refresh_token))
+    return MessageResponse(message="Đăng xuất thành công.")
 
 
 @router.get("/me", response_model=UserResponse)
@@ -281,13 +319,13 @@ def verify_email_get(
     Sử dụng hàm băm SHA-256 để đối chiếu token bảo mật.
     Sau khi kích hoạt thành công, tự động kích hoạt gửi Welcome Email!
     """
-    # Tự động nhận diện host hiện tại để chuyển hướng chính xác (tránh lỗi port 5173 khi chạy qua Docker/Tunnel)
+    # Chỉ chấp nhận host nằm trong whitelist FRONTEND_URL / CORS_ORIGINS (chống Host Header Injection)
+    allowed_origins = {settings.FRONTEND_URL.rstrip("/")}
+    allowed_origins.update(origin.rstrip("/") for origin in settings.CORS_ORIGINS)
     host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
     proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-    if host and not host.endswith(":8000"):
-        frontend_base = f"{proto}://{host}".rstrip("/")
-    else:
-        frontend_base = settings.FRONTEND_URL.rstrip("/")
+    candidate_base = f"{proto}://{host}".rstrip("/") if host else ""
+    frontend_base = candidate_base if candidate_base in allowed_origins else settings.FRONTEND_URL.rstrip("/")
 
     is_json_request = "application/json" in request.headers.get("accept", "").lower()
 
@@ -309,7 +347,8 @@ def verify_email_get(
         return RedirectResponse(url=f"{frontend_base}/login?verify_error=invalid", status_code=302)
 
     now = datetime.now(timezone.utc)
-    if user.verification_token_expires_at and user.verification_token_expires_at < now:
+    expires_at = _to_aware_utc(user.verification_token_expires_at)
+    if expires_at and expires_at < now:
         if is_json_request:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -355,7 +394,8 @@ def verify_email_post(
         )
 
     now = datetime.now(timezone.utc)
-    if user.verification_token_expires_at and user.verification_token_expires_at < now:
+    expires_at = _to_aware_utc(user.verification_token_expires_at)
+    if expires_at and expires_at < now:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Mã xác thực đã hết hạn. Vui lòng yêu cầu gửi lại email kích hoạt mới."
@@ -461,23 +501,40 @@ def reset_password(
 
     # 1. Kiểm tra xác thực bằng mã OTP 6 chữ số
     if data.email:
-        user = db.query(User).filter(User.email == data.email.lower().strip()).first()
+        attempt_key = data.email.lower().strip()
+        user = db.query(User).filter(User.email == attempt_key).first()
     else:
+        attempt_key = f"otp:{clean_token}"
         user = db.query(User).filter(User.reset_otp == clean_token).first()
 
-    if user and user.reset_otp == clean_token:
-        # Kiểm tra thời hạn 10 phút của OTP
-        if not user.reset_otp_expires_at or user.reset_otp_expires_at < now:
+    if user and user.reset_otp and secrets.compare_digest(user.reset_otp, clean_token):
+        # Kiểm tra thời hạn 10 phút của OTP (hỗ trợ cả SQLite naive và Postgres aware)
+        expires_at = _to_aware_utc(user.reset_otp_expires_at)
+        if not expires_at or expires_at < now:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Mã OTP khôi phục mật khẩu đã hết hạn (quá 10 phút). Vui lòng yêu cầu mã OTP mới."
             )
 
+        _OTP_ATTEMPTS.pop(attempt_key, None)
         user.hashed_password = get_password_hash(clean_new_pass)
         user.reset_otp = None
         user.reset_otp_expires_at = None
         db.commit()
         return MessageResponse(message="Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay.")
+
+    if user and user.reset_otp:
+        attempts = _OTP_ATTEMPTS.get(attempt_key, 0) + 1
+        _OTP_ATTEMPTS[attempt_key] = attempts
+        if attempts >= 5:
+            user.reset_otp = None
+            user.reset_otp_expires_at = None
+            db.commit()
+            _OTP_ATTEMPTS.pop(attempt_key, None)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Bạn đã nhập sai OTP quá 5 lần. Mã OTP đã bị hủy, vui lòng yêu cầu mã mới."
+            )
 
     # 2. Hỗ trợ fallback nếu gửi JWT reset token hợp lệ
     payload = decode_token(clean_token)
@@ -528,21 +585,10 @@ def get_oauth_authorize_url(provider: str, redirect_uri: Optional[str] = None, s
         })
         return OAuthAuthorizeResponse(provider="google", authorize_url=auth_url, is_configured=True, client_id=settings.GOOGLE_CLIENT_ID)
 
-    elif p == "facebook":
-        client_id = settings.FACEBOOK_APP_ID or "182749502847192"
-        auth_url = (
-            f"https://www.facebook.com/v19.0/dialog/oauth"
-            f"?client_id={client_id}"
-            f"&redirect_uri={cb_url}"
-            f"&scope=email,public_profile"
-        )
-        is_cfg = bool(settings.FACEBOOK_APP_ID)
-        return OAuthAuthorizeResponse(provider="facebook", authorize_url=auth_url, is_configured=is_cfg, client_id=settings.FACEBOOK_APP_ID)
-
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Nhà cung cấp OAuth '{provider}' không được hỗ trợ."
+            detail="Nhà cung cấp OAuth không được hỗ trợ. Chỉ hỗ trợ Google."
         )
 
 

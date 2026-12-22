@@ -1112,13 +1112,15 @@ export default function PostDetailPage({ postId, params = {}, onNavigate, onEdit
 
   // Xóa bình luận
   const handleDeleteComment = async (commentId) => {
-    setCommentsList((prev) => prev.filter((c) => String(c.id) !== String(commentId) && String(c.parentId) !== String(commentId)));
-    deleteComment(post.id, commentId);
+    const prevList = commentsList;
+    setCommentsList((prev) => prev.filter((c) => String(c.id) !== String(commentId)));
     try {
       await api.comments.delete(commentId);
+      deleteComment(post.id, commentId);
       refreshComments();
     } catch (e) {
-      console.warn("Delete comment error:", e);
+      setCommentsList(prevList);
+      addToast(e?.message || "Không thể xóa bình luận. Vui lòng thử lại!", "error");
     }
   };
 

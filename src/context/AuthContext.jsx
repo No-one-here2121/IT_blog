@@ -302,8 +302,8 @@ export function AuthProvider({ children }) {
     let roleLabel = "Quản trị viên (Admin) 👑";
 
     if (role === "moderator") {
-      email = "admin@itblog.dev";
-      password = "AdminPassword123!";
+      email = "mod@itblog.dev";
+      password = "ModPassword123!";
       roleLabel = "Kiểm duyệt viên (Moderator) 🛡️";
     } else if (role === "user") {
       email = "hoang.dev@itblog.vn";

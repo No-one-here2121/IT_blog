@@ -173,9 +173,12 @@ def create_series(
     db.add(new_series)
     db.flush()
 
-    # Add posts to series
+    # Add only approved posts to series
     for order, p_id in enumerate(data.post_ids):
-        post = db.query(Post).filter(Post.id == p_id).first()
+        post = db.query(Post).filter(
+            Post.id == p_id,
+            Post.status == PostStatus.APPROVED.value
+        ).first()
         if post:
             item = SeriesItem(series_id=new_series.id, post_id=post.id, order_index=order + 1)
             db.add(item)
@@ -218,10 +221,13 @@ def update_series(
         series.cover_image = data.cover_image
     
     if data.post_ids is not None:
-        # Re-sync series items
+        # Re-sync series items (approved posts only)
         db.query(SeriesItem).filter(SeriesItem.series_id == series.id).delete()
         for order, p_id in enumerate(data.post_ids):
-            post = db.query(Post).filter(Post.id == p_id).first()
+            post = db.query(Post).filter(
+                Post.id == p_id,
+                Post.status == PostStatus.APPROVED.value
+            ).first()
             if post:
                 item = SeriesItem(series_id=series.id, post_id=post.id, order_index=order + 1)
                 db.add(item)

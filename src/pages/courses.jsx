@@ -4,8 +4,6 @@ import { useToast } from "../context/ToastContext";
 import api from "../services/api";
 import { INITIAL_COURSES, getLessonContent } from "../data/coursesData";
 
-const createTempId = () => Date.now();
-
 const parseCourseSourceLines = (value) => String(value || "")
   .split(/\r?\n/)
   .filter((line) => line.trim())
@@ -573,55 +571,17 @@ export default function CoursesPage({ onNavigate, params }) {
         }))
       };
 
-      let created = null;
-      try {
-        created = await api.courses.create(payload);
-      } catch (apiErr) {
-        console.warn("Backend API call failed, generating local course:", apiErr);
-      }
+      const created = await api.courses.create(payload);
 
-      const formatted = created
-        ? {
-            ...created,
-            instructor_name: created.instructor_name || currentUser?.name || "Giảng viên IT Blog",
-            category_name: newCategoryName,
-            total_lessons: created.lessons?.length || newLessons.length,
-            enrolled_students: 1,
-            is_enrolled: true,
-            user_progress_percent: 0
-          }
-        : (() => {
-            const tempId = createTempId();
-            return {
-              id: tempId,
-              slug: newTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-              title: newTitle.trim(),
-              description: newDesc.trim(),
-              level: newLevel,
-              prerequisites: newPrerequisites.trim(),
-              learning_outcomes: newLearningOutcomes.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
-              capstone_project: newCapstoneProject.trim(),
-              sources: courseSources,
-              category_name: newCategoryName,
-              cover_image: newCoverImage.trim() || "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80",
-              instructor_name: currentUser?.name || "Giảng viên IT Blog",
-              total_lessons: newLessons.length,
-              enrolled_students: 1,
-              is_enrolled: true,
-              user_progress_percent: 0,
-              lessons: newLessons.map((l, idx) => ({
-                id: tempId + idx + 1,
-                title: l.title.trim(),
-                duration_minutes: parseInt(l.duration_minutes, 10) || 20,
-                video_url: l.video_url?.trim() || null,
-                content: l.content?.trim() || "",
-                learning_objectives: (l.learning_objectives_text || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
-                challenge: l.challenge?.trim() || null,
-                tips: l.tips?.trim() || null,
-                is_completed: false
-              }))
-            };
-          })();
+      const formatted = {
+        ...created,
+        instructor_name: created.instructor_name || currentUser?.name || "Giảng viên IT Blog",
+        category_name: created.category_name || newCategoryName,
+        total_lessons: created.lessons?.length || newLessons.length,
+        enrolled_students: created.enrolled_students ?? 1,
+        is_enrolled: true,
+        user_progress_percent: 0
+      };
 
       setCourses((prev) => [formatted, ...prev]);
       addToast(`Đã tạo khóa học mới "${newTitle}" kèm ${newLessons.length} bài giảng video thành công! 🎓`, "success");
@@ -696,46 +656,15 @@ export default function CoursesPage({ onNavigate, params }) {
         }))
       };
 
-      let updatedFromDb = null;
-      try {
-        updatedFromDb = await api.courses.update(editingCourse.id, payload);
-      } catch (apiErr) {
-        console.warn("Could not save to backend DB, updating local state:", apiErr);
-      }
+      const updatedFromDb = await api.courses.update(editingCourse.id, payload);
 
-      const updatedCourse = updatedFromDb
-        ? {
-            ...updatedFromDb,
-            is_enrolled: editingCourse.is_enrolled,
-            enrolled_students: editingCourse.enrolled_students || 1,
-            category_name: updatedFromDb.category_name || editCategoryName,
-            instructor_name: updatedFromDb.instructor_name || editingCourse.instructor_name,
-          }
-        : {
-            ...editingCourse,
-            title: editTitle.trim(),
-            description: editDesc.trim(),
-            level: editLevel,
-            prerequisites: editPrerequisites.trim(),
-            learning_outcomes: editLearningOutcomes.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
-            capstone_project: editCapstoneProject.trim(),
-            sources: courseSources,
-            category_name: editCategoryName.trim(),
-            cover_image: editCoverImage.trim() || editingCourse.cover_image,
-            lessons: editLessons.map((l, idx) => ({
-              ...l,
-              id: l.id || idx + 1,
-              title: l.title.trim(),
-              duration_minutes: parseInt(l.duration_minutes, 10) || 20,
-              video_url: l.video_url?.trim() || null,
-              content: l.content?.trim() || "",
-              learning_objectives: (l.learning_objectives_text || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
-              challenge: l.challenge?.trim() || null,
-              tips: l.tips?.trim() || null,
-              is_completed: Boolean(l.is_completed)
-            })),
-            total_lessons: editLessons.length
-          };
+      const updatedCourse = {
+        ...updatedFromDb,
+        is_enrolled: editingCourse.is_enrolled,
+        enrolled_students: editingCourse.enrolled_students || 1,
+        category_name: updatedFromDb.category_name || editCategoryName,
+        instructor_name: updatedFromDb.instructor_name || editingCourse.instructor_name,
+      };
 
       setCourses((prev) =>
         prev.map((c) => (String(c.id) === String(editingCourse.id) ? updatedCourse : c))
@@ -764,11 +693,7 @@ export default function CoursesPage({ onNavigate, params }) {
       return;
     }
     try {
-      try {
-        await api.courses.delete(course.id);
-      } catch (apiErr) {
-        console.warn("API delete failed or skipped:", apiErr);
-      }
+      await api.courses.delete(course.id);
       setCourses((prev) => prev.filter((c) => String(c.id) !== String(course.id)));
       if (selectedCourse && String(selectedCourse.id) === String(course.id)) {
         closeCourseModal();

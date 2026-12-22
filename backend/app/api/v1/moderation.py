@@ -669,9 +669,9 @@ def get_public_bug_reports(
                 title=b.title,
                 description=b.description,
                 reporter_name=b.reporter_name,
-                reporter_email=b.reporter_email,
+                reporter_email=None,
                 status=b.status,
-                admin_notes=b.admin_notes,
+                admin_notes=None,
                 resolved_by=b.resolved_by,
                 created_at=b.created_at,
                 updated_at=b.updated_at
@@ -710,9 +710,9 @@ def get_admin_bug_reports(
                 title=b.title,
                 description=b.description,
                 reporter_name=b.reporter_name,
-                reporter_email=b.reporter_email,
+                reporter_email=None,
                 status=b.status,
-                admin_notes=b.admin_notes,
+                admin_notes=None,
                 resolved_by=b.resolved_by,
                 created_at=b.created_at,
                 updated_at=b.updated_at

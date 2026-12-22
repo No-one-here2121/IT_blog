@@ -6,6 +6,37 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
 // Helper for HTTP requests
+let refreshPromise = null;
+
+async function refreshAccessToken(refreshToken) {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        if (!refreshRes.ok) return null;
+        const refreshData = await refreshRes.json();
+        if (refreshData?.access_token) {
+          localStorage.setItem("it_blog_token", refreshData.access_token);
+          if (refreshData.refresh_token) {
+            localStorage.setItem("it_blog_refresh_token", refreshData.refresh_token);
+          }
+          return refreshData.access_token;
+        }
+        return null;
+      } catch {
+        return null;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
+
 async function request(endpoint, options = {}) {
   const token = localStorage.getItem("it_blog_token");
   const { responseType, ...fetchOptions } = options;
@@ -39,24 +70,9 @@ async function request(endpoint, options = {}) {
     if (response.status === 401 && !options._isRetry && !endpoint.includes("/auth/login") && !endpoint.includes("/auth/refresh")) {
       const refreshToken = localStorage.getItem("it_blog_refresh_token");
       if (refreshToken) {
-        try {
-          const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ refresh_token: refreshToken }),
-          });
-          if (refreshRes.ok) {
-            const refreshData = await refreshRes.json();
-            if (refreshData?.access_token) {
-              localStorage.setItem("it_blog_token", refreshData.access_token);
-              if (refreshData.refresh_token) {
-                localStorage.setItem("it_blog_refresh_token", refreshData.refresh_token);
-              }
-              return request(endpoint, { ...options, _isRetry: true });
-            }
-          }
-        } catch {
-          // ignore refresh error
+        const nextToken = await refreshAccessToken(refreshToken);
+        if (nextToken) {
+          return request(endpoint, { ...options, _isRetry: true });
         }
       }
       localStorage.removeItem("it_blog_token");

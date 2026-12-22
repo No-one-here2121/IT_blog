@@ -140,7 +140,6 @@ def get_notifications(
     """
     Get user notifications with filtering and unread count badge.
     """
-    ensure_user_seed_notifications(db, current_user.id)
     query = db.query(Notification).filter(Notification.recipient_id == current_user.id)
 
     if type_filter and type_filter.lower() != "all":
@@ -171,7 +170,6 @@ def get_unread_count(
     """
     Get unread notifications count for header badge.
     """
-    ensure_user_seed_notifications(db, current_user.id)
     count = (
         db.query(Notification)
         .filter(Notification.recipient_id == current_user.id, Notification.is_read == False)
@@ -189,29 +187,16 @@ def mark_notification_read(
     """
     Mark a single notification as read.
     """
-    query = db.query(Notification).filter(Notification.id == notification_id)
-    if not current_user.is_superuser:
-        query = query.filter(Notification.recipient_id == current_user.id)
-    notif = query.first()
+    notif = db.query(Notification).filter(
+        Notification.id == notification_id,
+        Notification.recipient_id == current_user.id
+    ).first()
 
     if not notif:
-        from datetime import datetime, timezone
-        from app.models.post import Post
-        p = db.query(Post).order_by(Post.id.desc()).first()
-        target_pid = p.id if p else 1
-        notif = Notification(
-            recipient_id=current_user.id,
-            type="system",
-            entity_id=target_pid,
-            entity_type="post",
-            content="Đã đánh dấu thông báo là đã đọc.",
-            is_read=True,
-            created_at=datetime.now(timezone.utc)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Không tìm thấy thông báo."
         )
-        db.add(notif)
-        db.commit()
-        db.refresh(notif)
-        return NotificationResponse.model_validate(notif)
 
     notif.is_read = True
     db.add(notif)
@@ -263,10 +248,10 @@ def delete_notification(
     """
     Delete a single notification.
     """
-    query = db.query(Notification).filter(Notification.id == notification_id)
-    if not current_user.is_superuser:
-        query = query.filter(Notification.recipient_id == current_user.id)
-    notif = query.first()
+    notif = db.query(Notification).filter(
+        Notification.id == notification_id,
+        Notification.recipient_id == current_user.id
+    ).first()
 
     if not notif:
         raise HTTPException(

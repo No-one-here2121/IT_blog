@@ -856,12 +856,17 @@ function renderInline(text, onZoom) {
       return linkParts.map((lPart, lIdx) => {
         const lm = lPart.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
         if (lm) {
+          const rawHref = lm[2].trim();
+          const isSafeHref = /^(https?:\/\/|mailto:|\/|#)/i.test(rawHref);
+          if (!isSafeHref) {
+            return <span key={`${imgIdx}-${idx}-${lIdx}`}>{lm[1]}</span>;
+          }
           return (
             <a
               key={`${imgIdx}-${idx}-${lIdx}`}
-              href={lm[2]}
+              href={rawHref}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="text-primary font-semibold underline underline-offset-2 hover:opacity-80 break-words [word-break:break-word]"
             >
               {lm[1]}

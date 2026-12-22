@@ -200,7 +200,7 @@ export default function SeriesPage({ onNavigate, params = {} }) {
 
         <button
           type="button"
-          onClick={handleOpenCreateModal}
+          onClick={() => requireAuth(handleOpenCreateModal, "Vui lòng đăng nhập để tạo chuỗi bài viết!")}
           className="btn btn-primary text-white font-bold rounded-2xl shadow-md hover:scale-105 active:scale-95 transition-all text-xs sm:text-sm gap-2 shrink-0 px-6"
         >
           <span>➕</span>

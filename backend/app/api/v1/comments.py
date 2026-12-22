@@ -146,16 +146,18 @@ def create_comment(
     if comment_in.parent_id is not None:
         try:
             pid = int(comment_in.parent_id)
-            parent_comment = db.query(Comment).filter(Comment.id == pid).first()
-            if parent_comment and parent_comment.post_id == post_id:
-                parent_id_val = pid
-            elif parent_comment and parent_comment.post_id != post_id:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Bình luận cha không hợp lệ hoặc không thuộc bài viết này."
-                )
         except (ValueError, TypeError):
-            parent_comment = None
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Mã bình luận cha không hợp lệ."
+            )
+        parent_comment = db.query(Comment).filter(Comment.id == pid).first()
+        if not parent_comment or parent_comment.post_id != post_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Bình luận cha không tồn tại hoặc không thuộc bài viết này."
+            )
+        parent_id_val = pid
 
     content = comment_in.content.strip()
     if not content:

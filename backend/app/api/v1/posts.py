@@ -387,12 +387,17 @@ def update_post(
         post.cover_image = post_in.cover_image
 
     if post_in.status is not None:
-        new_status = post_in.status.lower()
+        new_status = post_in.status.lower().strip()
         valid_statuses = {s.value for s in PostStatus}
         if new_status not in valid_statuses:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Trạng thái bài viết không hợp lệ."
+            )
+        if not is_admin and new_status in {PostStatus.APPROVED.value, PostStatus.REJECTED.value} and new_status != post.status:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Chỉ Quản trị viên hoặc Kiểm duyệt viên mới có quyền phê duyệt hoặc từ chối bài viết."
             )
         post.status = new_status
         if new_status == PostStatus.APPROVED.value:

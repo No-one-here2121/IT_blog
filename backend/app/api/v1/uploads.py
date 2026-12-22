@@ -7,13 +7,12 @@ from app.api.deps import get_current_active_user
 
 router = APIRouter(prefix="/uploads", tags=["File Uploads & Assets"])
 
-ALLOWED_EXTENSIONS: Set[str] = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"}
+ALLOWED_EXTENSIONS: Set[str] = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 ALLOWED_MIME_TYPES: Set[str] = {
     "image/jpeg",
     "image/png",
     "image/webp",
     "image/gif",
-    "image/svg+xml"
 }
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
 

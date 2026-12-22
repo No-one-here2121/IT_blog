@@ -12,7 +12,7 @@ from app.schemas.ads import (
     AdCampaignResponse,
     AdClickResponse
 )
-from app.api.deps import get_current_active_user, get_current_user_optional
+from app.api.deps import get_current_active_user, require_role, get_current_user_optional
 
 router = APIRouter(prefix="/ads", tags=["IT Ads & Developer Promotions"])
 
@@ -138,7 +138,8 @@ def record_ad_click(
 def get_all_ads(
     category: Optional[str] = None,
     status_filter: Optional[str] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_role("admin", "moderator"))
 ):
     """
     Get all IT promotional ads (admin & management).
@@ -156,7 +157,7 @@ def get_all_ads(
 def create_ad(
     data: AdCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_role("admin", "moderator"))
 ):
     """
     Create a new IT promotion ad.
@@ -199,7 +200,7 @@ def update_ad_status(
     id: int,
     data: AdStatusUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_role("admin", "moderator"))
 ):
     """
     Update ad status (active / paused).
@@ -225,7 +226,7 @@ def update_ad_status(
 def delete_ad(
     id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_role("admin", "moderator"))
 ):
     """
     Delete an ad campaign.

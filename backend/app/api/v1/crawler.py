@@ -33,7 +33,8 @@ from app.api.v1.article_extractor import (
     clean_html_text,
     extract_cover_image,
     extract_full_article_from_url,
-    convert_html_to_markdown
+    convert_html_to_markdown,
+    is_safe_public_url,
 )
 
 router = APIRouter(prefix="/crawler", tags=["Crawler & News Ingestion"])
@@ -230,7 +231,7 @@ def list_sources(db: Session = Depends(get_db)):
 def create_source(
     data: CrawlSourceCreate,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional)
+    current_user: User = Depends(get_current_active_user)
 ):
     clean_name = data.name.strip()
     if not clean_name:
@@ -239,6 +240,8 @@ def create_source(
     clean_url = data.url.strip()
     if not clean_url:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Đường dẫn URL nguồn cào không được để trống.")
+    if not is_safe_public_url(clean_url):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="URL nguồn cào không hợp lệ hoặc trỏ tới địa chỉ nội bộ.")
 
     valid_source_types = {"rss", "atom", "api"}
     clean_type = data.source_type.lower().strip() if data.source_type else "rss"
@@ -282,7 +285,7 @@ def create_source(
 def delete_source(
     source_id: int,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional)
+    current_user: User = Depends(get_current_active_user)
 ):
     source = db.query(CrawlSource).filter(CrawlSource.id == source_id).first()
     if not source:
@@ -301,7 +304,7 @@ def list_jobs(db: Session = Depends(get_db)):
 def trigger_crawl(
     req: TriggerCrawlRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional)
+    current_user: User = Depends(get_current_active_user)
 ):
     ensure_default_sources(db)
     items_to_process = []
@@ -514,7 +517,7 @@ def trigger_crawl(
 def enrich_single_post(
     post_id: int,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional)
+    current_user: User = Depends(get_current_active_user)
 ):
     """
     Re-crawl full article content for a post if its current content is just a short excerpt.
@@ -556,7 +559,7 @@ def enrich_single_post(
 def enrich_all_short_posts(
     limit: int = 50,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional)
+    current_user: User = Depends(get_current_active_user)
 ):
     """
     Bulk re-crawl full article content for posts that only have brief excerpt summaries.

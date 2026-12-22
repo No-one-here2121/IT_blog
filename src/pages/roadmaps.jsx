@@ -329,7 +329,16 @@ export default function RoadmapsPage({ onNavigate, params }) {
   });
 
   const handleResetRoadmapProgress = (roadmapId, roadmapTitle) => {
-    requireAuth(() => {
+    requireAuth(async () => {
+      const target = roadmaps.find((rm) => String(rm.id) === String(roadmapId));
+      const completedSteps = (target?.steps || []).filter((s) => s.is_completed);
+      try {
+        await Promise.all(completedSteps.map((s) => api.roadmaps.toggleStep(roadmapId, s.id)));
+      } catch (err) {
+        addToast(err?.message || "Không thể đặt lại tiến độ lộ trình trên máy chủ.", "error");
+        return;
+      }
+
       setRoadmaps((prev) =>
         prev.map((rm) => {
           if (String(rm.id) !== String(roadmapId)) return rm;
@@ -398,8 +407,10 @@ export default function RoadmapsPage({ onNavigate, params }) {
         addToast("Đã cập nhật tiến độ lộ trình học tập! 🎯", "success");
       }
 
-      // Optional async sync to backend
-      api.roadmaps.toggleStep(roadmapId, stepId).catch(() => {});
+      // Sync to backend and notify user on error
+      api.roadmaps.toggleStep(roadmapId, stepId).catch((err) => {
+        addToast(err?.message || "Không thể đồng bộ tiến độ lộ trình lên máy chủ.", "error");
+      });
     }, "Vui lòng đăng nhập để lưu tiến độ học tập!");
   };
 

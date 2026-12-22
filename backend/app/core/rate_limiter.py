@@ -75,23 +75,25 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             or path.startswith("/docs")
             or path.startswith("/redoc")
             or path in ["/openapi.json", "/api/v1/openapi.json", "/health", "/api/v1/health", "/sitemap.xml", "/robots.txt", "/rss.xml", "/feed"]
-            or request.headers.get("X-Test-Bypass-RateLimit") == "true"
+            or ("PYTEST_CURRENT_TEST" in os.environ and request.headers.get("X-Test-Bypass-RateLimit") == "true")
             or "PYTEST_CURRENT_TEST" in os.environ
         ):
             return await call_next(request)
 
-        # 2. Identify client key by IP or forwarded header
-        client_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        if not client_ip and request.client:
-            client_ip = request.client.host
-        if not client_ip:
-            client_ip = "127.0.0.1"
+        # 2. Identify client key by socket IP; only trust forwarded headers from loopback/local proxy
+        direct_ip = request.client.host if request.client else ""
+        if direct_ip in {"127.0.0.1", "::1", "localhost"} or direct_ip.startswith(("10.", "172.", "192.168.")):
+            forwarded = request.headers.get("x-real-ip") or request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            client_ip = forwarded or direct_ip or "127.0.0.1"
+        else:
+            client_ip = direct_ip or "127.0.0.1"
 
         # 3. Choose limit based on route sensitivity
         is_sensitive = (
             "/auth/login" in path
             or "/auth/register" in path
             or "/auth/forgot-password" in path
+            or "/auth/resend-verification" in path
             or "/ai/" in path
         )
         limit = self.auth_ai_limit if is_sensitive else self.default_limit

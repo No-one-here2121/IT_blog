@@ -27,7 +27,7 @@ ADDITIONAL_COURSES = [
             {
                 "title": "Composition, kế thừa và giao diện ổn định",
                 "duration_minutes": 55,
-                "video_url": "https://www.youtube.com/watch?v=Ej_02ICOIgs",
+                "video_url": "https://www.youtube.com/watch?v=rfscVS0vtbw",
                 "content": "So sánh composition và kế thừa qua các đối tượng kho hàng. Tìm hiểu cách định nghĩa hành vi dùng chung mà không tạo hệ thống phân cấp khó bảo trì.",
                 "learning_objectives": ["Phân biệt composition với kế thừa.", "Chia trách nhiệm giữa các đối tượng.", "Thiết kế phương thức nhất quán cho các loại dữ liệu."],
                 "challenge": "Mở rộng ứng dụng để hỗ trợ hàng tiêu dùng và hàng có hạn sử dụng mà không lặp logic nhập xuất.",
@@ -81,7 +81,7 @@ ADDITIONAL_COURSES = [
             {
                 "title": "Giới hạn đồng thời, timeout và hủy tác vụ",
                 "duration_minutes": 55,
-                "video_url": "https://www.youtube.com/watch?v=t5Bo1Je9EmE",
+                "video_url": "https://www.youtube.com/watch?v=K5KVEU3aaeQ",
                 "content": "Quản lý nhóm tác vụ, semaphore, timeout và cancellation. Xây dựng hành vi phục hồi khi một tác vụ lỗi mà không để các tác vụ còn lại chạy vô hạn.",
                 "learning_objectives": ["Giới hạn số tác vụ chạy cùng lúc.", "Đặt timeout và xử lý cancellation.", "Thiết kế cleanup an toàn cho tài nguyên."],
                 "challenge": "Mô phỏng pipeline xử lý nhiều công việc, giới hạn concurrency và ghi nhận các tác vụ timeout.",
@@ -99,7 +99,7 @@ ADDITIONAL_COURSES = [
             {
                 "title": "Profiling, logging và cấu hình triển khai",
                 "duration_minutes": 65,
-                "video_url": "https://www.youtube.com/watch?v=0rsXZXb3vEQ",
+                "video_url": "https://www.youtube.com/watch?v=qUeud6n6VPE",
                 "content": "Đo thời gian và bộ nhớ, tìm điểm nghẽn trước khi thay đổi thuật toán. Thêm logging có cấu trúc, cấu hình từ môi trường và kiểm tra lỗi khi khởi động.",
                 "learning_objectives": ["Đọc kết quả profiling cơ bản.", "Phân biệt tối ưu đo được với phỏng đoán.", "Quản lý cấu hình và log phù hợp môi trường."],
                 "challenge": "Hoàn thiện dịch vụ thu thập dữ liệu có profiling, giới hạn đồng thời, test và cấu hình chạy tách biệt.",
@@ -135,7 +135,7 @@ ADDITIONAL_COURSES = [
             {
                 "title": "CSS custom properties và kiến trúc stylesheet",
                 "duration_minutes": 50,
-                "video_url": "https://www.youtube.com/watch?v=JJSoEo8JSnc",
+                "video_url": "https://www.youtube.com/watch?v=1PnVor36_40",
                 "content": "Sử dụng custom properties cho màu sắc, khoảng cách và kiểu chữ. Tách stylesheet theo thành phần hoặc trách nhiệm, kiểm soát độ đặc hiệu và tránh phụ thuộc thứ tự khó đoán.",
                 "learning_objectives": ["Tạo token CSS dùng lại.", "Giảm xung đột selector và độ đặc hiệu.", "Tổ chức stylesheet để thay đổi nhất quán."],
                 "challenge": "Thiết lập bộ token giao diện và áp dụng cho nút, biểu mẫu, thẻ nội dung cùng các trạng thái hover/focus.",
@@ -153,7 +153,7 @@ ADDITIONAL_COURSES = [
             {
                 "title": "Hoàn thiện website responsive nhiều trang",
                 "duration_minutes": 65,
-                "video_url": "https://www.youtube.com/watch?v=S0SAw6FZeCU",
+                "video_url": "https://www.youtube.com/watch?v=mU6anWqZJcc",
                 "content": "Kết hợp cấu trúc HTML semantic, component CSS dùng lại, layout responsive và biểu mẫu. Kiểm tra nhất quán giao diện, nội dung tràn và khả năng điều hướng.",
                 "learning_objectives": ["Kết hợp HTML semantic và CSS có cấu trúc.", "Kiểm tra giao diện trên nhiều viewport.", "Phát hiện lỗi tương phản, focus và tràn nội dung."],
                 "challenge": "Hoàn thiện website sản phẩm nhiều trang với bố cục responsive, navigation, thẻ nội dung và form liên hệ.",
@@ -189,7 +189,7 @@ ADDITIONAL_COURSES = [
             {
                 "title": "Container queries và layout theo nội dung",
                 "duration_minutes": 55,
-                "video_url": "https://www.youtube.com/watch?v=JJSoEo8JSnc",
+                "video_url": "https://www.youtube.com/watch?v=3elGSZSWTbM",
                 "content": "So sánh media queries theo viewport với container queries theo không gian thành phần. Dùng intrinsic sizing để giao diện thích nghi với độ dài nội dung và vị trí đặt component.",
                 "learning_objectives": ["Chọn container query cho component độc lập.", "Dùng intrinsic sizing để giảm breakpoint cứng.", "Cung cấp fallback phù hợp cho môi trường mục tiêu."],
                 "challenge": "Tạo component card hoạt động tốt trong sidebar hẹp và vùng nội dung rộng mà không phụ thuộc layout cha.",
@@ -207,7 +207,7 @@ ADDITIONAL_COURSES = [
             {
                 "title": "Đánh giá chất lượng và hoàn thiện design system",
                 "duration_minutes": 65,
-                "video_url": "https://www.youtube.com/watch?v=JJSoEo8JSnc",
+                "video_url": "https://www.youtube.com/watch?v=OXGznpKZ_sA",
                 "content": "Chuẩn hóa hướng dẫn dùng component, kiểm tra CSS không còn được sử dụng và theo dõi chi phí stylesheet. Hoàn thiện ví dụ responsive, trạng thái và quy tắc accessibility.",
                 "learning_objectives": ["Viết hướng dẫn sử dụng component.", "Phát hiện CSS dư thừa và vấn đề cascade.", "Đánh giá giao diện bằng checklist có thể lặp lại."],
                 "challenge": "Hoàn thiện design system với token, component, biến thể responsive, trang minh họa và hướng dẫn kiểm tra.",

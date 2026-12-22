@@ -359,6 +359,13 @@ def get_job_applications(
     """
     View applications for a specific job post. Admin / Employer access.
     """
+    is_admin = current_user.is_superuser or any(r.name in ["admin", "moderator"] for r in current_user.roles)
+    if not is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Chỉ Quản trị viên hoặc Kiểm duyệt viên mới có quyền xem hồ sơ ứng viên."
+        )
+
     job = db.query(JobPost).filter(JobPost.id == id).first()
     if not job:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tin tuyển dụng không tồn tại.")
@@ -392,6 +399,13 @@ def delete_job(
     """
     Delete an IT job post (Admin, Moderator, or Employer).
     """
+    is_admin = current_user.is_superuser or any(r.name in ["admin", "moderator"] for r in current_user.roles)
+    if not is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Chỉ Quản trị viên hoặc Kiểm duyệt viên mới có quyền xóa tin tuyển dụng."
+        )
+
     job = db.query(JobPost).filter(JobPost.id == id).first()
     if not job:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tin tuyển dụng không tồn tại.")

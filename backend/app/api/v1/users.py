@@ -33,7 +33,13 @@ def update_profile(
         current_user.name = clean_name
     
     if user_update.avatar is not None and user_update.avatar.strip():
-        current_user.avatar = user_update.avatar.strip()
+        clean_avatar = user_update.avatar.strip()
+        if not (clean_avatar.startswith("https://") or clean_avatar.startswith("http://") or clean_avatar.startswith("/uploads/")):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Đường dẫn ảnh đại diện không hợp lệ. Chỉ chấp nhận URL http(s) hoặc /uploads/."
+            )
+        current_user.avatar = clean_avatar
 
     if user_update.bio is not None:
         current_user.bio = user_update.bio.strip()
@@ -100,7 +106,7 @@ def get_user_activity(identifier: str, db: Session = Depends(get_db)):
     if not user or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="KhÃ´ng tÃ¬m tháº¥y ngÆ°á» i dÃ¹ng nÃ y."
+            detail="Không tìm thấy người dùng này."
         )
 
     uid = user.id

@@ -2,12 +2,53 @@ import httpx
 from fastapi.testclient import TestClient
 
 
-def test_gif_search_requires_api_key(client: TestClient, monkeypatch):
+def test_gif_search_uses_online_fallback_without_api_key(client: TestClient, monkeypatch):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "GIPHY_API_KEY", None)
+
+    class FakeResponse:
+        @staticmethod
+        def raise_for_status():
+            return None
+
+        @staticmethod
+        def json():
+            return {
+                "results": [
+                    {
+                        "id": "tenor-1",
+                        "content_description": "Coding GIF",
+                        "media": [{"tinygif": {"url": "https://tenor.example/coding.gif"}}],
+                    }
+                ]
+            }
+
+    class FakeClient:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def get(self, url, params):
+            assert url == "https://g.tenor.com/v1/search"
+            assert params["q"] == "coding"
+            return FakeResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
     response = client.get("/api/v1/media/gifs?query=coding")
-    assert response.status_code == 503
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [{
+            "id": "tenor-1",
+            "title": "Coding GIF",
+            "url": "https://tenor.example/coding.gif",
+        }]
+    }
 
 
 def test_gif_search_returns_compact_results(client: TestClient, monkeypatch):

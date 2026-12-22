@@ -1,7 +1,9 @@
+import ipaddress
 import re
 import html
+import socket
 from typing import Optional
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup, NavigableString
 
@@ -218,6 +220,25 @@ def convert_html_to_markdown(raw_html: str, base_url: str = "") -> str:
     return convert_soup_to_markdown(target, base_url=base_url)
 
 
+def is_safe_public_url(url: str) -> bool:
+    """Reject non-HTTP(S) schemes and private/loopback/link-local/metadata IP targets (SSRF guard)."""
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+        host = parsed.hostname.strip().lower()
+        if host in {"localhost", "metadata.google.internal"} or host.endswith(".local"):
+            return False
+        infos = socket.getaddrinfo(host, None)
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return True
+    except Exception:
+        return False
+
+
 def extract_full_article_from_url(url: str, fallback_title: str = "", timeout: float = 8.0) -> dict:
     """
     Crawls an article web page (VnExpress, Tuổi Trẻ, Thanh Niên, Dân Trí, VietnamNet, GenK, Tinh tế,
@@ -231,11 +252,16 @@ def extract_full_article_from_url(url: str, fallback_title: str = "", timeout: f
         "word_count": 0,
         "success": False
     }
-    if not url or not url.startswith("http"):
+    if not url or not is_safe_public_url(url):
         return result
 
     try:
-        resp = httpx.get(url, headers=CRAWLER_HEADERS, timeout=timeout, follow_redirects=True)
+        resp = httpx.get(url, headers=CRAWLER_HEADERS, timeout=timeout, follow_redirects=False)
+        if resp.is_redirect and resp.headers.get("location"):
+            next_url = urljoin(url, resp.headers["location"])
+            if not is_safe_public_url(next_url):
+                return result
+            resp = httpx.get(next_url, headers=CRAWLER_HEADERS, timeout=timeout, follow_redirects=False)
         if resp.status_code != 200 or not resp.text:
             return result
 

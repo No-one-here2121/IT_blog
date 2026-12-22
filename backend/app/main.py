@@ -38,6 +38,13 @@ async def lifespan(app: FastAPI):
                 conn.execute(text("ALTER TABLE course_lessons ADD COLUMN IF NOT EXISTS tips TEXT;"))
         elif engine.dialect.name == "sqlite":
             columns_to_add = {
+                "users": {
+                    "is_verified": "BOOLEAN DEFAULT 0",
+                    "verification_token": "VARCHAR(255)",
+                    "verification_token_expires_at": "DATETIME",
+                    "reset_otp": "VARCHAR(100)",
+                    "reset_otp_expires_at": "DATETIME"
+                },
                 "courses": {
                     "prerequisites": "TEXT DEFAULT ''",
                     "learning_outcomes": "JSON DEFAULT '[]'",
@@ -153,7 +160,8 @@ async def google_oauth_callback(
     target_frontend = state.rstrip("/") if state and state.rstrip("/") in allowed_frontends else settings.FRONTEND_URL.rstrip("/")
 
     if error or not code:
-        err_msg = error or "Authorization code was not provided."
+        from urllib.parse import quote
+        err_msg = quote(error or "Authorization code was not provided.", safe="")
         return RedirectResponse(url=f"{target_frontend}/login?error={err_msg}", status_code=302)
     if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
         return RedirectResponse(url=f"{target_frontend}/login?error=GoogleOAuthNotConfigured", status_code=302)

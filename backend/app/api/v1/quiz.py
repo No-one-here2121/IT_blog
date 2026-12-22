@@ -468,7 +468,8 @@ def get_quiz_questions(
     difficulty: Optional[str] = Query(None, description="Lọc theo độ khó (easy, medium, hard)"),
     limit: int = Query(50, ge=1, le=500, description="Giới hạn số lượng câu hỏi"),
     randomize: bool = Query(False, description="Xáo trộn thứ tự câu hỏi ngẫu nhiên"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user_optional)
 ):
     """
     Lấy danh sách câu hỏi trắc nghiệm từ ngân hàng đề thi.
@@ -535,6 +536,13 @@ def get_quiz_questions(
         for qid, pid in post_links:
             links_by_qid.setdefault(qid, []).append(pid)
 
+    is_staff = bool(
+        current_user and (
+            getattr(current_user, "is_superuser", False)
+            or any(r.name.lower() in {"admin", "moderator"} for r in getattr(current_user, "roles", []))
+        )
+    )
+
     response_items: List[QuizQuestionResponse] = []
     for item in items:
         pids = links_by_qid.get(item.id, [])
@@ -553,8 +561,8 @@ def get_quiz_questions(
                 language=item.language or "",
                 question=item.question,
                 options=opts if isinstance(opts, list) else [],
-                answer_index=item.answer_index,
-                explanation=item.explanation or "",
+                answer_index=item.answer_index if is_staff else None,
+                explanation=(item.explanation or "") if is_staff else "",
                 difficulty=item.difficulty or "medium",
                 source=item.source or "manual",
                 created_by=item.created_by,
@@ -683,12 +691,11 @@ def delete_quiz_question(
     if not q:
         raise HTTPException(status_code=404, detail="Câu hỏi không tồn tại.")
 
-    if q.created_by is not None:
-        if not current_user:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Vui lòng đăng nhập để thực hiện thao tác này.")
-        is_admin = current_user.is_superuser or any(r.name in ["admin", "moderator"] for r in current_user.roles)
-        if q.created_by != current_user.id and not is_admin:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bạn không có quyền xóa câu hỏi này.")
+    if not current_user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Vui lòng đăng nhập để thực hiện thao tác này.")
+    is_admin = current_user.is_superuser or any(r.name in ["admin", "moderator"] for r in current_user.roles)
+    if (q.created_by is not None and q.created_by != current_user.id and not is_admin) or (q.created_by is None and not is_admin):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bạn không có quyền xóa câu hỏi này.")
 
     # Clean up dependent associations
     db.query(QuizQuestionPost).filter(QuizQuestionPost.question_id == id).delete(synchronize_session=False)

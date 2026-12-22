@@ -1,3 +1,4 @@
+import html
 import smtplib
 import logging
 from email.mime.text import MIMEText
@@ -60,6 +61,7 @@ def send_welcome_email(to_email: str, user_name: str) -> bool:
     frontend_url = settings.FRONTEND_URL.rstrip("/")
     subject = "Chào mừng bạn gia nhập cộng đồng IT Blog! 🚀"
     
+    safe_name = html.escape(user_name or "")
     html_content = f"""
     <!DOCTYPE html>
     <html lang="vi">
@@ -85,7 +87,7 @@ def send_welcome_email(to_email: str, user_name: str) -> bool:
                         <!-- Body Content -->
                         <tr>
                             <td style="padding: 35px 30px;">
-                                <p style="font-size: 16px; color: #1e293b; margin: 0 0 16px 0;">Xin chào <strong>{user_name}</strong>,</p>
+                                <p style="font-size: 16px; color: #1e293b; margin: 0 0 16px 0;">Xin chào <strong>{safe_name}</strong>,</p>
                                 <p style="font-size: 15px; color: #475569; line-height: 1.6; margin: 0 0 20px 0;">
                                     Tài khoản của bạn đã được kích hoạt thành công! Chúng tôi rất vui mừng được chào đón bạn trở thành một phần của cộng đồng lập trình viên IT Blog.
                                 </p>
@@ -142,6 +144,7 @@ def send_verification_email(to_email: str, user_name: str, raw_token: str) -> bo
     verify_url = f"{frontend_url}/login?verify_token={raw_token}"
     subject = "Xác thực địa chỉ Email của bạn - IT Blog"
 
+    safe_name = html.escape(user_name or "")
     html_content = f"""
     <!DOCTYPE html>
     <html lang="vi">
@@ -204,6 +207,7 @@ def send_reset_password_otp_email(to_email: str, user_name: str, otp_code: str) 
     """
     subject = f"[{otp_code}] Mã OTP khôi phục mật khẩu IT Blog"
 
+    safe_name = html.escape(user_name or "")
     html_content = f"""
     <!DOCTYPE html>
     <html lang="vi">

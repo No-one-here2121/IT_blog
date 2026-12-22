@@ -21,9 +21,9 @@ const POPULAR_SEARCH_TAGS = [
   "React 19", "FastAPI", "Docker", "DevOps", "Python", "Microservices", "AI", "PostgreSQL"
 ];
 
-const getLocalReadIds = () => {
+const getLocalReadIds = (userId) => {
   try {
-    const raw = localStorage.getItem("it_blog_read_notifs");
+    const raw = localStorage.getItem(`it_blog_read_notifs_${userId || "guest"}`);
     if (!raw) return new Set();
     const parsed = JSON.parse(raw);
     return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
@@ -32,11 +32,11 @@ const getLocalReadIds = () => {
   }
 };
 
-const markIdLocallyRead = (id) => {
+const markIdLocallyRead = (id, userId) => {
   try {
-    const current = getLocalReadIds();
+    const current = getLocalReadIds(userId);
     current.add(String(id));
-    localStorage.setItem("it_blog_read_notifs", JSON.stringify(Array.from(current)));
+    localStorage.setItem(`it_blog_read_notifs_${userId || "guest"}`, JSON.stringify(Array.from(current)));
   } catch (e) {
     console.error(e);
   }
@@ -295,7 +295,6 @@ export default function Navbar({ onNavigate, currentPage = "home" }) {
     const token = localStorage.getItem("it_blog_token");
 
     const fetchNotifs = () => {
-      const localReadSet = getLocalReadIds();
       if (token) {
         api.notifications.unreadCount()
           .then((res) => {
@@ -304,12 +303,10 @@ export default function Navbar({ onNavigate, currentPage = "home" }) {
             }
           })
           .catch(() => {
-            const unreadSample = [1, 2].filter((id) => !localReadSet.has(String(id))).length;
-            setUnreadCount(unreadSample);
+            setUnreadCount(0);
           });
       } else {
-        const unreadSample = [1, 2].filter((id) => !localReadSet.has(String(id))).length;
-        setUnreadCount(unreadSample);
+        setUnreadCount(0);
       }
     };
 
@@ -342,7 +339,7 @@ export default function Navbar({ onNavigate, currentPage = "home" }) {
   const loadNotificationsList = () => {
     if (!currentUser) return;
     setNotifsOpen((prev) => !prev);
-    const localReadSet = getLocalReadIds();
+    const localReadSet = getLocalReadIds(currentUser?.id);
     const token = localStorage.getItem("it_blog_token");
 
     const buildFallbackSample = () => {
@@ -417,7 +414,7 @@ export default function Navbar({ onNavigate, currentPage = "home" }) {
 
   const handleNotificationClick = (notif) => {
     // 1. Đánh dấu đã đọc ngay lập tức và đồng bộ bộ nhớ local
-    markIdLocallyRead(notif.id);
+    markIdLocallyRead(notif.id, currentUser?.id);
     setNotifications((prev) =>
       prev.map((n) => (String(n.id) === String(notif.id) ? { ...n, is_read: true } : n))
     );
@@ -470,10 +467,10 @@ export default function Navbar({ onNavigate, currentPage = "home" }) {
     } catch {
       // ignore
     }
-    const current = getLocalReadIds();
+    const current = getLocalReadIds(currentUser?.id);
     notifications.forEach((n) => current.add(String(n.id)));
     try {
-      localStorage.setItem("it_blog_read_notifs", JSON.stringify(Array.from(current)));
+      localStorage.setItem(`it_blog_read_notifs_${currentUser?.id || "guest"}`, JSON.stringify(Array.from(current)));
     } catch {
       // ignore
     }

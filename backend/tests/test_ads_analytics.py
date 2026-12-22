@@ -5,8 +5,9 @@ from app.models.user import User
 from app.models.post import Post, PostStatus
 
 
-def test_ads_and_analytics(client: TestClient, db_session: Session, test_user: User, test_user_token: str):
+def test_ads_and_analytics(client: TestClient, db_session: Session, test_user: User, test_user_token: str, admin_token: str):
     headers = {"Authorization": f"Bearer {test_user_token}"}
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
 
     # 1. Get active ads (triggers impression increment)
     ads_resp = client.get("/api/v1/ads/active?category=cloud")
@@ -57,7 +58,7 @@ def test_ads_and_analytics(client: TestClient, db_session: Session, test_user: U
     # 6. Admin ad management: create, list all, pause, resume, delete
     create_ad_resp = client.post(
         "/api/v1/ads",
-        headers=headers,
+        headers=admin_headers,
         json={
             "title": "Kubernetes Pro Course",
             "description": "Làm chủ k8s từ con số 0",
@@ -69,15 +70,15 @@ def test_ads_and_analytics(client: TestClient, db_session: Session, test_user: U
     assert create_ad_resp.status_code == 201
     new_ad_id = create_ad_resp.json()["id"]
 
-    all_ads_resp = client.get("/api/v1/ads")
+    all_ads_resp = client.get("/api/v1/ads", headers=admin_headers)
     assert all_ads_resp.status_code == 200
     assert any(a["id"] == new_ad_id for a in all_ads_resp.json())
 
     # Update status to paused
-    pause_resp = client.put(f"/api/v1/ads/{new_ad_id}/status", headers=headers, json={"status": "paused"})
+    pause_resp = client.put(f"/api/v1/ads/{new_ad_id}/status", headers=admin_headers, json={"status": "paused"})
     assert pause_resp.status_code == 200
     assert pause_resp.json()["status"] == "paused"
 
     # Delete ad
-    del_resp = client.delete(f"/api/v1/ads/{new_ad_id}", headers=headers)
+    del_resp = client.delete(f"/api/v1/ads/{new_ad_id}", headers=admin_headers)
     assert del_resp.status_code == 204

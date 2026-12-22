@@ -169,10 +169,12 @@ export default function CreatePostPage({ editPostData, onNavigate, onPostCreated
   );
   const canEdit = !isEditing || isAuthor || isSupervisor;
 
+  const userDraftKey = `it_blog_post_draft_${currentUser?.id || "guest"}`;
+
   const savedDraft = !isEditing
     ? (() => {
         try {
-          const raw = localStorage.getItem(DRAFT_KEY);
+          const raw = localStorage.getItem(userDraftKey);
           return raw ? JSON.parse(raw) : null;
         } catch {
           return null;
@@ -299,7 +301,7 @@ export default function CreatePostPage({ editPostData, onNavigate, onPostCreated
           deprecatedWarning,
           updatedAt: new Date().toISOString()
         };
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        localStorage.setItem(userDraftKey, JSON.stringify(draft));
         setLastDraftSavedTime(new Date());
       } catch (err) {
         console.warn("Lỗi lưu nháp:", err);
@@ -307,7 +309,7 @@ export default function CreatePostPage({ editPostData, onNavigate, onPostCreated
     }, 1000);
 
     return () => clearTimeout(timer);
-  }, [title, category, tagsString, coverImage, excerpt, content, techStackVersion, scheduledAt, isDeprecated, deprecatedWarning, isEditing]);
+  }, [title, category, tagsString, coverImage, excerpt, content, techStackVersion, scheduledAt, isDeprecated, deprecatedWarning, isEditing, userDraftKey]);
 
   const markdownFileRef = useRef(null);
 
@@ -345,11 +347,10 @@ export default function CreatePostPage({ editPostData, onNavigate, onPostCreated
         const text = String(event.target.result || "");
 
         if (fileName.endsWith(".html") || fileName.endsWith(".htm")) {
-          const div = document.createElement("div");
-          div.innerHTML = text;
-          const h1 = div.querySelector("h1, title");
-          if (h1 && !title.trim()) setTitle(h1.textContent.trim());
-          const cleanText = div.innerText || div.textContent || text;
+          const doc = new DOMParser().parseFromString(text, "text/html");
+          const h1 = doc.querySelector("h1, title");
+          if (h1 && !title.trim()) setTitle((h1.textContent || "").trim());
+          const cleanText = doc.body?.textContent || text;
           setContent(cleanText.trim());
           addToast("Đã trích xuất nội dung từ tệp HTML! 📄", "success");
           return;
@@ -480,7 +481,7 @@ ${content}
   const handleClearDraft = () => {
     if (window.confirm("Bạn có chắc chắn muốn xóa bản nháp và làm mới trình soạn thảo?")) {
       try {
-        localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(userDraftKey);
         setTitle("");
         setExcerpt("");
         setContent("");
@@ -726,7 +727,7 @@ ${content}
       onNavigate("post_detail", { postId: editPostData.id });
     } else {
       try {
-        localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(userDraftKey);
       } catch {
         // ignore
       }

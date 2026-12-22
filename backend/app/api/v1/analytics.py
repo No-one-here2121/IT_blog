@@ -8,6 +8,7 @@ from app.models.post import Post, PostStatus, PostTag
 from app.models.interaction import PostLike, Bookmark
 from app.models.comment import Comment
 from app.models.tag import Tag
+from app.models.behavior import UserBehaviorEvent
 from app.schemas.analytics import PlatformAnalyticsOverview, PostAnalyticsDetail
 from app.api.deps import get_current_active_user
 
@@ -88,14 +89,27 @@ def get_platform_overview(db: Session = Depends(get_db)):
         tags = db.query(Tag).limit(5).all()
         trending_tags = [{"tag_name": t.name, "post_count": 0} for t in tags]
 
-    # Daily views mock history for chart rendering
+    # Real 7-day activity history from UserBehaviorEvent (view/read events)
     now = datetime.now(timezone.utc)
+    start_window = (now - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
+    recent_views = (
+        db.query(UserBehaviorEvent.created_at)
+        .filter(
+            UserBehaviorEvent.event_type.in_(["view", "read_15s", "read_30s", "read_deep"]),
+            UserBehaviorEvent.created_at >= start_window
+        )
+        .all()
+    )
+    counts_by_day = {}
+    for (created_at,) in recent_views:
+        if created_at:
+            key = created_at.strftime("%d/%m")
+            counts_by_day[key] = counts_by_day.get(key, 0) + 1
+
     history = []
     for i in range(6, -1, -1):
         day = (now - timedelta(days=i)).strftime("%d/%m")
-        # Estimate volume based on total views
-        day_views = max(10, int((total_views / 14.0) + (i * 5)))
-        history.append({"date": day, "views": day_views})
+        history.append({"date": day, "views": counts_by_day.get(day, 0)})
 
     return PlatformAnalyticsOverview(
         total_posts=total_posts,

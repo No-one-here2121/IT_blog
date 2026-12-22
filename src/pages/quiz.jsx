@@ -80,7 +80,7 @@ export default function QuizPage({ params = {}, onNavigate }) {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [quizHistory, setQuizHistory] = useState(() => {
     try {
-      const raw = localStorage.getItem(`it_blog_quiz_history_${currentUser?.id || "guest"}`) || localStorage.getItem("it_blog_quiz_history");
+      const raw = localStorage.getItem(`it_blog_quiz_history_${currentUser?.id || "guest"}`);
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -92,7 +92,7 @@ export default function QuizPage({ params = {}, onNavigate }) {
     Promise.resolve().then(() => {
       if (cancelled) return;
       try {
-        const raw = localStorage.getItem(quizHistoryStorageKey) || (currentUser?.id ? null : localStorage.getItem("it_blog_quiz_history"));
+        const raw = localStorage.getItem(quizHistoryStorageKey);
         setQuizHistory(raw ? JSON.parse(raw) : []);
       } catch {
         setQuizHistory([]);
@@ -101,7 +101,7 @@ export default function QuizPage({ params = {}, onNavigate }) {
     return () => {
       cancelled = true;
     };
-  }, [quizHistoryStorageKey, currentUser?.id]);
+  }, [quizHistoryStorageKey]);
 
   const getLatestQuizResult = ({ postId: pId, topicId: tId, title: qTitle } = {}) => {
     if (!quizHistory || quizHistory.length === 0) return null;
@@ -463,10 +463,30 @@ export default function QuizPage({ params = {}, onNavigate }) {
     setSubmitted(true);
     setTimerActive(false);
 
-    const calculatedScore = questions.reduce(
-      (acc, q) => acc + (answers[String(q.id)] === (q.answer_index ?? q.correct_index) ? 1 : 0),
+    let calculatedScore = questions.reduce(
+      (acc, q) => acc + (q.answer_index != null && answers[String(q.id)] === q.answer_index ? 1 : 0),
       0
     );
+
+    try {
+      const submitRes = await api.quiz.submit(answers);
+      if (submitRes && Array.isArray(submitRes.details)) {
+        const detailsMap = new Map(submitRes.details.map((d) => [String(d.question_id), d]));
+        setQuestions((prev) =>
+          prev.map((q) => {
+            const d = detailsMap.get(String(q.id));
+            return d
+              ? { ...q, answer_index: d.correct_index, explanation: d.explanation || q.explanation }
+              : q;
+          })
+        );
+        if (typeof submitRes.correct_count === "number") {
+          calculatedScore = submitRes.correct_count;
+        }
+      }
+    } catch (e) {
+      console.warn("Quiz submit sync fallback:", e);
+    }
 
     const activeTopicObj = topics.find((t) => t.id === selectedTopic);
     const newRecord = {
@@ -491,12 +511,6 @@ export default function QuizPage({ params = {}, onNavigate }) {
       }
       return next;
     });
-
-    try {
-      await api.quiz.submit(answers);
-    } catch (e) {
-      console.warn("Quiz submit sync fallback:", e);
-    }
 
     // Refresh topic & post quiz counts — câu hỏi mới có thể đã được tạo trong session này
     loadTopics();

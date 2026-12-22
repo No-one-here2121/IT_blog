@@ -53,7 +53,7 @@ class QuizQuestionResponse(BaseModel):
     language: str = ""
     question: str
     options: List[str]
-    answer_index: int = 0
+    answer_index: Optional[int] = None
     explanation: Optional[str] = ""
     difficulty: str = "medium"
     source: str = "manual"

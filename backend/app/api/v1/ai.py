@@ -252,10 +252,13 @@ def optimize_post(req: AIOptimizeRequest):
 # =============================================================================
 
 @router.get("/keys", response_model=GeminiKeyPoolResponse)
-def get_gemini_keys_status():
+def get_gemini_keys_status(current_user: User = Depends(get_current_active_user)):
     """
-    View status of configured Gemini API keys (masked for security), usage counts, and availability.
+    View status of configured Gemini API keys (Admin/Moderator only).
     """
+    user_roles = {r.name.lower() for r in current_user.roles} if current_user.roles else set()
+    if not (current_user.is_superuser or bool(user_roles.intersection({"admin", "moderator"}))):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Chỉ Quản trị viên mới có quyền xem trạng thái API Key.")
     keys_status = [GeminiKeyStatus(**k) for k in gemini_service.get_keys_status()]
     active_count = sum(1 for k in keys_status if k.is_available)
     return GeminiKeyPoolResponse(
@@ -270,25 +273,21 @@ def get_gemini_keys_status():
 def update_gemini_keys(
     req: GeminiKeyUpdateRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_current_user_optional)
+    current_user: User = Depends(get_current_active_user)
 ):
     """
-    Update the active pool of Gemini API keys (supports pasting a list of keys).
-    Supports active user authentication or system admin fallback.
+    Update the active pool of Gemini API keys (Admin/Moderator only).
     """
-    if current_user:
-        user_roles = {r.name.lower() for r in current_user.roles} if current_user.roles else set()
-        is_admin_or_mod = (
-            current_user.is_superuser
-            or bool(user_roles.intersection({"admin", "moderator"}))
-            or current_user.email == "admin@itblog.dev"
-            or current_user.username == "admin"
+    user_roles = {r.name.lower() for r in current_user.roles} if current_user.roles else set()
+    is_admin_or_mod = (
+        current_user.is_superuser
+        or bool(user_roles.intersection({"admin", "moderator"}))
+    )
+    if not is_admin_or_mod:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Chỉ Quản trị viên (Admin) hoặc Kiểm duyệt viên mới có quyền cài đặt API Key hệ thống."
         )
-        if not is_admin_or_mod:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Chỉ Quản trị viên (Admin) hoặc Kiểm duyệt viên mới có quyền cài đặt API Key hệ thống."
-            )
 
     clean_keys = [k.strip() for k in req.keys if k and k.strip()]
     if not clean_keys:
@@ -323,10 +322,13 @@ def update_gemini_keys(
 
 
 @router.post("/keys/test", response_model=GeminiKeyTestResponse)
-def test_gemini_key(req: GeminiKeyTestRequest):
+def test_gemini_key(req: GeminiKeyTestRequest, current_user: User = Depends(get_current_active_user)):
     """
-    Test connectivity and quota for a specific Gemini API key.
+    Test connectivity and quota for a specific Gemini API key (Admin/Moderator only).
     """
+    user_roles = {r.name.lower() for r in current_user.roles} if current_user.roles else set()
+    if not (current_user.is_superuser or bool(user_roles.intersection({"admin", "moderator"}))):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Chỉ Quản trị viên mới có quyền kiểm tra API Key.")
     result = gemini_service.test_key(req.key)
     return GeminiKeyTestResponse(
         valid=result.get("valid", False),

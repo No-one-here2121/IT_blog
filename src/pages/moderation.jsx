@@ -914,20 +914,10 @@ ${mdRows}
 
     setIsSavingKeys(true);
     try {
-      let token = localStorage.getItem("it_blog_token");
+      const token = localStorage.getItem("it_blog_token");
       if (!token) {
-        try {
-          const authData = await api.auth.login("admin@itblog.dev", "AdminPassword123!");
-          if (authData?.access_token) {
-            token = authData.access_token;
-            localStorage.setItem("it_blog_token", token);
-            if (authData.refresh_token) {
-              localStorage.setItem("it_blog_refresh_token", authData.refresh_token);
-            }
-          }
-        } catch {
-          // fallback
-        }
+        addToast("Vui lòng đăng nhập bằng tài khoản Quản trị viên để lưu API Key!", "error");
+        return;
       }
       const data = await api.ai.updateKeys(keys);
       setGeminiPool(data);

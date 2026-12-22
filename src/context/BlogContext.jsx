@@ -72,12 +72,15 @@ export function BlogProvider({ children }) {
       return [...items, ...rest.flat()];
     };
 
+    const canSeePending = Boolean(localStorage.getItem("it_blog_token"));
     Promise.all([
       fetchAllPosts({}),
-      fetchAllPosts({ status: "pending" }).catch((error) => {
-        console.warn("Could not sync pending posts:", error.message);
-        return [];
-      })
+      canSeePending
+        ? fetchAllPosts({ status: "pending" }).catch((error) => {
+            console.warn("Could not sync pending posts:", error.message);
+            return [];
+          })
+        : Promise.resolve([])
     ])
       .then(([approvedItems, pendingItems]) => {
         // Người dùng thường không có quyền xem pending; backend có thể trả approved ở request này.
@@ -130,7 +133,7 @@ export function BlogProvider({ children }) {
             return post;
           });
           const pendingLocal = prev.filter(
-            (post) => !backendIds.has(String(post.id)) && String(post.status || "").toLowerCase() === "pending"
+            (post) => !backendIds.has(String(post.id)) && String(post.status || "").toLowerCase() === "pending" && Number.isNaN(Number(post.id))
           );
           return [...normalizedWithCachedComments, ...pendingLocal];
         });
@@ -490,8 +493,11 @@ export function BlogProvider({ children }) {
         await api.posts.update(numericId, { status: "approved" });
         addToast("Đã duyệt bài viết! AI đã tự động tạo đề trắc nghiệm bám sát nội dung vào Database! 🤖✓", "success");
       } catch (err) {
-        console.warn("Lỗi khi cập nhật trạng thái bài viết lên DB:", err);
-        addToast("Đã phê duyệt bài viết thành công! ✓", "success");
+        setPosts((prev) =>
+          prev.map((p) => (String(p.id) === String(postId) ? { ...p, status: targetPost?.status || "pending" } : p))
+        );
+        addToast(err?.message || "Không thể phê duyệt bài viết trên máy chủ.", "error");
+        return false;
       }
     } else if (targetPost) {
       // 2. Bài mới được tạo từ local/chờ duyệt: Gửi trực tiếp vào PostgreSQL Database với status 'approved'

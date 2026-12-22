@@ -23,8 +23,14 @@ def test_create_and_get_quiz_question(client: TestClient, db_session: Session, a
     assert "question_id" in data
     qid = data["question_id"]
 
-    # 2. Get questions list
-    get_res = client.get("/api/v1/quiz/questions?language=React")
+    # 2. Get questions list (anonymous hides answers; admin receives answer_index)
+    anon_res = client.get("/api/v1/quiz/questions?language=React")
+    assert anon_res.status_code == 200
+    anon_found = [q for q in anon_res.json()["questions"] if q["id"] == qid]
+    assert len(anon_found) == 1
+    assert anon_found[0]["answer_index"] is None
+
+    get_res = client.get("/api/v1/quiz/questions?language=React", headers=headers)
     assert get_res.status_code == 200
     res_data = get_res.json()
     assert "questions" in res_data
@@ -96,7 +102,7 @@ def test_generate_quiz_fallback(client: TestClient, db_session: Session, admin_t
     assert data["via"] in ["gemini", "fallback_local"]
 
 
-def test_delete_quiz_question(client: TestClient, db_session: Session):
+def test_delete_quiz_question(client: TestClient, db_session: Session, admin_token: str):
     q = QuizQuestion(
         language="DevOps",
         question="Tác dụng của Docker multi-stage build?",
@@ -109,7 +115,7 @@ def test_delete_quiz_question(client: TestClient, db_session: Session):
     db_session.commit()
     db_session.refresh(q)
 
-    del_res = client.delete(f"/api/v1/quiz/questions/{q.id}")
+    del_res = client.delete(f"/api/v1/quiz/questions/{q.id}", headers={"Authorization": f"Bearer {admin_token}"})
     assert del_res.status_code == 200
     assert del_res.json()["ok"] is True
 

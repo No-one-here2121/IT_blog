@@ -224,19 +224,10 @@ def get_event_registrations(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sự kiện không tồn tại.")
 
     is_admin = current_user.is_superuser or any(r.name in ["admin", "moderator"] for r in current_user.roles)
-    is_organizer = (
-        not event.organizer or
-        event.organizer.lower() in [current_user.name.lower(), current_user.username.lower(), current_user.email.lower()]
-    )
-    is_registered = db.query(EventRegistration).filter(
-        EventRegistration.event_id == id,
-        EventRegistration.user_id == current_user.id
-    ).first() is not None
-
-    if not is_admin and not is_organizer and not is_registered:
+    if not is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Chỉ Ban tổ chức, Ban quản trị hoặc người tham gia đã đăng ký mới có quyền xem danh sách người tham gia sự kiện này."
+            detail="Chỉ Ban quản trị (Admin/Moderator) mới có quyền xem danh sách người tham gia sự kiện."
         )
 
     regs = db.query(EventRegistration).filter(EventRegistration.event_id == id).order_by(EventRegistration.created_at.desc()).all()
@@ -293,9 +284,7 @@ def delete_event(
 
     is_admin = current_user.is_superuser or any(r.name in ["admin", "moderator"] for r in current_user.roles)
     if not is_admin:
-        is_organizer = (event.organizer and (event.organizer.lower() in [current_user.name.lower(), current_user.username.lower()]))
-        if not is_organizer:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bạn không có quyền xóa sự kiện này.")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Chỉ Quản trị viên hoặc Kiểm duyệt viên mới có quyền xóa sự kiện.")
 
     db.query(EventRegistration).filter(EventRegistration.event_id == id).delete(synchronize_session=False)
     db.delete(event)
