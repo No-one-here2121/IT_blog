@@ -65,7 +65,10 @@ class Settings(BaseSettings):
     @classmethod
     def assemble_database_url(cls, v: Optional[str]) -> str:
         if v and str(v).strip():
-            return str(v).strip()
+            url = str(v).strip()
+            if url.startswith("postgres://"):
+                url = "postgresql://" + url[len("postgres://"):]
+            return url
         return "postgresql://postgres:123456@localhost:5432/it_blog"
 
     # Redis
