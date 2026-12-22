@@ -21,14 +21,42 @@ async def lifespan(app: FastAPI):
     try:
         Base.metadata.create_all(bind=engine)
         # Ensure new email auth & verification columns exist in existing PostgreSQL table
+        from sqlalchemy import inspect, text
         if engine.dialect.name == "postgresql":
-            from sqlalchemy import text
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;"))
                 conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_token VARCHAR(255);"))
                 conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_token_expires_at TIMESTAMPTZ;"))
                 conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_otp VARCHAR(100);"))
                 conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_otp_expires_at TIMESTAMPTZ;"))
+                conn.execute(text("ALTER TABLE courses ADD COLUMN IF NOT EXISTS prerequisites TEXT DEFAULT '';"))
+                conn.execute(text("ALTER TABLE courses ADD COLUMN IF NOT EXISTS learning_outcomes JSON DEFAULT '[]'::json;"))
+                conn.execute(text("ALTER TABLE courses ADD COLUMN IF NOT EXISTS capstone_project TEXT;"))
+                conn.execute(text("ALTER TABLE courses ADD COLUMN IF NOT EXISTS sources JSON DEFAULT '[]'::json;"))
+                conn.execute(text("ALTER TABLE course_lessons ADD COLUMN IF NOT EXISTS learning_objectives JSON DEFAULT '[]'::json;"))
+                conn.execute(text("ALTER TABLE course_lessons ADD COLUMN IF NOT EXISTS challenge TEXT;"))
+                conn.execute(text("ALTER TABLE course_lessons ADD COLUMN IF NOT EXISTS tips TEXT;"))
+        elif engine.dialect.name == "sqlite":
+            columns_to_add = {
+                "courses": {
+                    "prerequisites": "TEXT DEFAULT ''",
+                    "learning_outcomes": "JSON DEFAULT '[]'",
+                    "capstone_project": "TEXT",
+                    "sources": "JSON DEFAULT '[]'"
+                },
+                "course_lessons": {
+                    "learning_objectives": "JSON DEFAULT '[]'",
+                    "challenge": "TEXT",
+                    "tips": "TEXT"
+                }
+            }
+            with engine.begin() as conn:
+                inspector = inspect(conn)
+                for table, columns in columns_to_add.items():
+                    existing = {column["name"] for column in inspector.get_columns(table)}
+                    for column_name, column_type in columns.items():
+                        if column_name not in existing:
+                            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column_name} {column_type}"))
     except Exception as e:
         print(f"Warning: Database auto-init skipped or failed: {e}")
     yield

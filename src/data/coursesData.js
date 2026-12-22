@@ -1057,13 +1057,16 @@ export const getLessonContent = (course, lesson) => {
       ...baseDetail,
       video_url: formattedVideo,
       content: (lesson?.content && lesson.content.length > 120) ? lesson.content : baseDetail.content,
-      description: lesson?.description || baseDetail.description
+      description: lesson?.description || baseDetail.description,
+      objectives: lesson?.learning_objectives?.length ? lesson.learning_objectives : baseDetail.objectives,
+      challenge: lesson?.challenge || baseDetail.challenge,
+      tips: lesson?.tips || baseDetail.tips
     };
   }
 
   return {
     video_url: formattedVideo,
-    objectives: [
+    objectives: lesson?.learning_objectives?.length ? lesson.learning_objectives : [
       `Nắm vững toàn bộ kiến thức trọng tâm của bài: ${lesson?.title || "Bài học"}.`,
       "Thực hành áp dụng các kỹ thuật chuyên sâu vào dự án phần mềm thực tế.",
       "Hiểu rõ các lỗi thường gặp và cách phòng tránh tối ưu khi đưa lên Production."
@@ -1074,7 +1077,7 @@ export function executeLessonWorkflow() {
   console.log("Khởi động mô-đun bài học: ${lesson?.title || "Lesson"}");
   return { status: "success", lessonId: "${lesson?.id || 1}", timestamp: new Date().toISOString() };
 }`,
-    challenge: `Thực hiện viết mã nguồn áp dụng các khái niệm vừa học trong bài "${lesson?.title || "Bài học"}" và kiểm thử kết quả trên môi trường cục bộ.`,
-    tips: "Nên thực hành viết lại code bằng tay thay vì sao chép để ghi nhớ cú pháp và quy trình xử lý lỗi sâu hơn."
+    challenge: lesson?.challenge || `Thực hiện viết mã nguồn áp dụng các khái niệm vừa học trong bài "${lesson?.title || "Bài học"}" và kiểm thử kết quả trên môi trường cục bộ.`,
+    tips: lesson?.tips || "Nên thực hành viết lại code bằng tay thay vì sao chép để ghi nhớ cú pháp và quy trình xử lý lỗi sâu hơn."
   };
 };

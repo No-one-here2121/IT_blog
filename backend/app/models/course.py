@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import String, DateTime, Text, Integer, Boolean, ForeignKey, UniqueConstraint
+from sqlalchemy import String, DateTime, Text, Integer, Boolean, ForeignKey, UniqueConstraint, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from typing import List, Optional
 from app.models.base import Base
@@ -12,6 +12,10 @@ class Course(Base):
     title: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     slug: Mapped[str] = mapped_column(String(280), unique=True, index=True, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    prerequisites: Mapped[Optional[str]] = mapped_column(Text, default="")
+    learning_outcomes: Mapped[list] = mapped_column(JSON, default=list)
+    capstone_project: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    sources: Mapped[list] = mapped_column(JSON, default=list)
     category_id: Mapped[Optional[int]] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
     level: Mapped[str] = mapped_column(String(50), default="beginner", index=True)  # beginner, intermediate, advanced
     cover_image: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -47,6 +51,9 @@ class CourseLesson(Base):
     video_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     duration_minutes: Mapped[int] = mapped_column(Integer, default=15)
     order_index: Mapped[int] = mapped_column(Integer, default=0)
+    learning_objectives: Mapped[list] = mapped_column(JSON, default=list)
+    challenge: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    tips: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Relationships
     course = relationship("Course", back_populates="lessons")

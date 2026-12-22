@@ -6,7 +6,17 @@ import { INITIAL_COURSES, getLessonContent } from "../data/coursesData";
 
 const createTempId = () => Date.now();
 
-const ENROLLED_COURSES_KEY = "it_blog_enrolled_courses";
+const parseCourseSourceLines = (value) => String(value || "")
+  .split(/\r?\n/)
+  .filter((line) => line.trim())
+  .map((line) => {
+    const [name = "", url = "", ...noteParts] = line.split("|").map((part) => part.trim());
+    return { name, url, note: noteParts.join(" | ") || undefined };
+  });
+
+const isValidCourseSource = (source) =>
+  Boolean(source.name && /^https?:\/\/\S+$/i.test(source.url));
+
 const COMPLETED_LESSONS_KEY = "it_blog_completed_lessons";
 const SAVED_COURSES_KEY = "it_blog_saved_courses";
 
@@ -25,36 +35,6 @@ const saveStoredSavedCourseIds = (userId, idSet) => {
   if (!userId) return;
   try {
     localStorage.setItem(`${SAVED_COURSES_KEY}_${userId}`, JSON.stringify(Array.from(idSet)));
-  } catch {
-    // ignore
-  }
-};
-
-const getStoredEnrolledIds = (userId) => {
-  try {
-    const raw = localStorage.getItem(`${ENROLLED_COURSES_KEY}_${userId || "default"}`);
-    const globalRaw = localStorage.getItem(ENROLLED_COURSES_KEY);
-    const set1 = raw ? JSON.parse(raw) : [];
-    const set2 = globalRaw ? JSON.parse(globalRaw) : [];
-    return new Set([...set1, ...set2].map(String));
-  } catch {
-    return new Set();
-  }
-};
-
-const saveStoredEnrolledId = (userId, courseId) => {
-  try {
-    if (!courseId) return;
-    const strId = String(courseId);
-    const keys = [`${ENROLLED_COURSES_KEY}_${userId || "default"}`, ENROLLED_COURSES_KEY];
-    keys.forEach((key) => {
-      const raw = localStorage.getItem(key);
-      const list = raw ? JSON.parse(raw) : [];
-      if (!list.includes(strId)) {
-        list.push(strId);
-        localStorage.setItem(key, JSON.stringify(list));
-      }
-    });
   } catch {
     // ignore
   }
@@ -108,11 +88,10 @@ const mergeCoursesWithStorage = (courseList, userId) => {
     });
   }
 
-  const enrolledIds = getStoredEnrolledIds(userId);
   const completedLessonIds = getStoredCompletedLessonIds(userId);
 
   return (courseList || []).map((c) => {
-    const isEnrolled = Boolean(c.is_enrolled || enrolledIds.has(String(c.id)) || (c.slug && enrolledIds.has(String(c.slug))));
+    const isEnrolled = Boolean(c.is_enrolled);
     const lessons = (c.lessons || []).map((l) => ({
       ...l,
       is_completed: Boolean(l.is_completed || completedLessonIds.has(String(l.id)))
@@ -383,6 +362,10 @@ export default function CoursesPage({ onNavigate, params }) {
   const [newLevel, setNewLevel] = useState("beginner");
   const [newCategoryName, setNewCategoryName] = useState("Backend");
   const [newCoverImage, setNewCoverImage] = useState("");
+  const [newPrerequisites, setNewPrerequisites] = useState("");
+  const [newLearningOutcomes, setNewLearningOutcomes] = useState("");
+  const [newCapstoneProject, setNewCapstoneProject] = useState("");
+  const [newSourcesText, setNewSourcesText] = useState("");
   const [newLessons, setNewLessons] = useState([
     {
       id: "new-1",
@@ -402,6 +385,10 @@ export default function CoursesPage({ onNavigate, params }) {
   const [editLevel, setEditLevel] = useState("beginner");
   const [editCategoryName, setEditCategoryName] = useState("");
   const [editCoverImage, setEditCoverImage] = useState("");
+  const [editPrerequisites, setEditPrerequisites] = useState("");
+  const [editLearningOutcomes, setEditLearningOutcomes] = useState("");
+  const [editCapstoneProject, setEditCapstoneProject] = useState("");
+  const [editSourcesText, setEditSourcesText] = useState("");
   const [editLessons, setEditLessons] = useState([]);
   const [isUpdatingCourse, setIsUpdatingCourse] = useState(false);
 
@@ -414,7 +401,10 @@ export default function CoursesPage({ onNavigate, params }) {
         title: `Bài ${prev.length + 1}: `,
         duration_minutes: 30,
         video_url: "",
-        content: ""
+        content: "",
+        learning_objectives_text: "",
+        challenge: "",
+        tips: ""
       }
     ]);
   };
@@ -441,6 +431,12 @@ export default function CoursesPage({ onNavigate, params }) {
     setEditLevel(course.level || "beginner");
     setEditCategoryName(course.category_name || "Backend");
     setEditCoverImage(course.cover_image || "");
+    setEditPrerequisites(course.prerequisites || "");
+    setEditLearningOutcomes((course.learning_outcomes || []).join("\n"));
+    setEditCapstoneProject(course.capstone_project || "");
+    setEditSourcesText((course.sources || []).map((source) =>
+      [source.name, source.url, source.note].filter(Boolean).join(" | ")
+    ).join("\n"));
 
     const existing = (course.lessons && course.lessons.length > 0)
       ? course.lessons.map((l, idx) => ({
@@ -449,6 +445,9 @@ export default function CoursesPage({ onNavigate, params }) {
           duration_minutes: l.duration_minutes || 25,
           video_url: l.video_url || "",
           content: l.content || l.description || "",
+          learning_objectives_text: (l.learning_objectives || []).join("\n"),
+          challenge: l.challenge || "",
+          tips: l.tips || "",
           order_index: l.order_index !== undefined ? l.order_index : idx,
           is_completed: Boolean(l.is_completed)
         }))
@@ -459,6 +458,9 @@ export default function CoursesPage({ onNavigate, params }) {
             duration_minutes: 25,
             video_url: "",
             content: "",
+            learning_objectives_text: "",
+            challenge: "",
+            tips: "",
             order_index: 0,
             is_completed: false
           }
@@ -476,6 +478,9 @@ export default function CoursesPage({ onNavigate, params }) {
         duration_minutes: 30,
         video_url: "",
         content: "",
+        learning_objectives_text: "",
+        challenge: "",
+        tips: "",
         order_index: prev.length,
         is_completed: false
       }
@@ -538,6 +543,11 @@ export default function CoursesPage({ onNavigate, params }) {
         return;
       }
     }
+    const courseSources = parseCourseSourceLines(newSourcesText);
+    if (courseSources.some((source) => !isValidCourseSource(source))) {
+      addToast("Mỗi nguồn tham khảo cần có tên và URL http(s), theo định dạng: Tên | URL | Ghi chú.", "error");
+      return;
+    }
     if (!currentUser) {
       requireAuth(() => handleCreateCourse(e), "Vui lòng đăng nhập để lưu khóa học!");
       return;
@@ -548,6 +558,10 @@ export default function CoursesPage({ onNavigate, params }) {
         title: newTitle.trim(),
         description: newDesc.trim(),
         level: newLevel,
+        prerequisites: newPrerequisites.trim(),
+        learning_outcomes: newLearningOutcomes.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+        capstone_project: newCapstoneProject.trim(),
+        sources: courseSources,
         category_name: newCategoryName.trim(),
         cover_image: newCoverImage.trim() || "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80",
         lessons: newLessons.map((l, idx) => ({
@@ -555,6 +569,9 @@ export default function CoursesPage({ onNavigate, params }) {
           duration_minutes: parseInt(l.duration_minutes, 10) || 20,
           video_url: l.video_url?.trim() || null,
           content: l.content?.trim() || "",
+          learning_objectives: (l.learning_objectives_text || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+          challenge: l.challenge?.trim() || null,
+          tips: l.tips?.trim() || null,
           order_index: idx
         }))
       };
@@ -584,6 +601,10 @@ export default function CoursesPage({ onNavigate, params }) {
               title: newTitle.trim(),
               description: newDesc.trim(),
               level: newLevel,
+              prerequisites: newPrerequisites.trim(),
+              learning_outcomes: newLearningOutcomes.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+              capstone_project: newCapstoneProject.trim(),
+              sources: courseSources,
               category_name: newCategoryName,
               cover_image: newCoverImage.trim() || "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80",
               instructor_name: currentUser?.name || "Giảng viên IT Blog",
@@ -597,6 +618,9 @@ export default function CoursesPage({ onNavigate, params }) {
                 duration_minutes: parseInt(l.duration_minutes, 10) || 20,
                 video_url: l.video_url?.trim() || null,
                 content: l.content?.trim() || "",
+                learning_objectives: (l.learning_objectives_text || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+                challenge: l.challenge?.trim() || null,
+                tips: l.tips?.trim() || null,
                 is_completed: false
               }))
             };
@@ -608,6 +632,10 @@ export default function CoursesPage({ onNavigate, params }) {
       setNewTitle("");
       setNewDesc("");
       setNewCoverImage("");
+      setNewPrerequisites("");
+      setNewLearningOutcomes("");
+      setNewCapstoneProject("");
+      setNewSourcesText("");
       setNewLessons([
         {
           id: "new-1",
@@ -640,6 +668,11 @@ export default function CoursesPage({ onNavigate, params }) {
         return;
       }
     }
+    const courseSources = parseCourseSourceLines(editSourcesText);
+    if (courseSources.some((source) => !isValidCourseSource(source))) {
+      addToast("Mỗi nguồn tham khảo cần có tên và URL http(s), theo định dạng: Tên | URL | Ghi chú.", "error");
+      return;
+    }
 
     setIsUpdatingCourse(true);
     try {
@@ -647,6 +680,10 @@ export default function CoursesPage({ onNavigate, params }) {
         title: editTitle.trim(),
         description: editDesc.trim(),
         level: editLevel,
+        prerequisites: editPrerequisites.trim(),
+        learning_outcomes: editLearningOutcomes.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+        capstone_project: editCapstoneProject.trim(),
+        sources: courseSources,
         category_name: editCategoryName.trim(),
         cover_image: editCoverImage.trim() || undefined,
         lessons: editLessons.map((l, idx) => ({
@@ -655,6 +692,9 @@ export default function CoursesPage({ onNavigate, params }) {
           duration_minutes: parseInt(l.duration_minutes, 10) || 20,
           video_url: l.video_url?.trim() || null,
           content: l.content?.trim() || "",
+          learning_objectives: (l.learning_objectives_text || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+          challenge: l.challenge?.trim() || null,
+          tips: l.tips?.trim() || null,
           order_index: idx
         }))
       };
@@ -679,6 +719,10 @@ export default function CoursesPage({ onNavigate, params }) {
             title: editTitle.trim(),
             description: editDesc.trim(),
             level: editLevel,
+            prerequisites: editPrerequisites.trim(),
+            learning_outcomes: editLearningOutcomes.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+            capstone_project: editCapstoneProject.trim(),
+            sources: courseSources,
             category_name: editCategoryName.trim(),
             cover_image: editCoverImage.trim() || editingCourse.cover_image,
             lessons: editLessons.map((l, idx) => ({
@@ -688,6 +732,9 @@ export default function CoursesPage({ onNavigate, params }) {
               duration_minutes: parseInt(l.duration_minutes, 10) || 20,
               video_url: l.video_url?.trim() || null,
               content: l.content?.trim() || "",
+              learning_objectives: (l.learning_objectives_text || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+              challenge: l.challenge?.trim() || null,
+              tips: l.tips?.trim() || null,
               is_completed: Boolean(l.is_completed)
             })),
             total_lessons: editLessons.length
@@ -736,43 +783,35 @@ export default function CoursesPage({ onNavigate, params }) {
   };
 
   const handleEnroll = (course) => {
-    requireAuth(() => {
-      saveStoredEnrolledId(currentUser?.id, course.id);
-      if (course.slug) saveStoredEnrolledId(currentUser?.id, course.slug);
-
-      setCourses((prev) =>
-        prev.map((c) =>
-          String(c.id) === String(course.id) || (c.slug && c.slug === course.slug)
-            ? { ...c, is_enrolled: true, enrolled_students: (c.enrolled_students || 0) + 1 }
-            : c
-        )
-      );
-      if (selectedCourse && (String(selectedCourse.id) === String(course.id) || selectedCourse.slug === course.slug)) {
-        setSelectedCourse((prev) => ({ ...prev, is_enrolled: true }));
+    requireAuth(async () => {
+      try {
+        await api.courses.enroll(course.id);
+        const enrolledCourse = {
+          ...await api.courses.get(course.id),
+          is_enrolled: true
+        };
+        setCourses((prev) =>
+          prev.map((c) =>
+            String(c.id) === String(course.id) || (c.slug && c.slug === course.slug)
+              ? { ...c, ...enrolledCourse }
+              : c
+          )
+        );
+        if (selectedCourse && (String(selectedCourse.id) === String(course.id) || selectedCourse.slug === course.slug)) {
+          setSelectedCourse(enrolledCourse);
+        }
+        addToast(`Chúc mừng! Bạn đã đăng ký thành công khóa học: ${course.title} 🎓`, "success");
+      } catch (err) {
+        addToast(err?.message || "Không thể đăng ký khóa học. Vui lòng thử lại.", "error");
       }
-      addToast(`Chúc mừng! Bạn đã đăng ký thành công khóa học: ${course.title} 🎓`, "success");
-      api.courses.enroll(course.id).catch(() => {});
     }, "Vui lòng đăng nhập để tham gia khóa học!");
   };
 
   const handleStartLesson = (course, lesson) => {
     requireAuth(() => {
-      saveStoredEnrolledId(currentUser?.id, course.id);
-      if (course.slug) saveStoredEnrolledId(currentUser?.id, course.slug);
-
       if (!course.is_enrolled) {
-        setCourses((prev) =>
-          prev.map((c) =>
-            String(c.id) === String(course.id) || (c.slug && c.slug === course.slug)
-              ? { ...c, is_enrolled: true, enrolled_students: (c.enrolled_students || 0) + 1 }
-              : c
-          )
-        );
-        if (selectedCourse && (String(selectedCourse.id) === String(course.id) || selectedCourse.slug === course.slug)) {
-          setSelectedCourse((prev) => ({ ...prev, is_enrolled: true }));
-        }
-        api.courses.enroll(course.id).catch(() => {});
-        addToast(`Bạn đã tham gia khóa học: ${course.title} và sẵn sàng học bài! 🎓`, "success");
+        addToast("Hãy đăng ký khóa học trước khi bắt đầu bài học.", "warning");
+        return;
       }
       
       const currentCourse = courses.find((c) => String(c.id) === String(course.id) || (c.slug && c.slug === course.slug)) || course;
@@ -795,9 +834,7 @@ export default function CoursesPage({ onNavigate, params }) {
   const handleCompleteStudyingLesson = (courseId, lessonId) => {
     requireAuth(() => {
       saveStoredCompletedLessonId(currentUser?.id, lessonId, true);
-      saveStoredEnrolledId(currentUser?.id, courseId);
       const matched = courses.find((c) => String(c.id) === String(courseId));
-      if (matched?.slug) saveStoredEnrolledId(currentUser?.id, matched.slug);
 
       let finalPct = 0;
       let targetCourse = null;
@@ -1229,7 +1266,7 @@ export default function CoursesPage({ onNavigate, params }) {
               <div>
                 <span className="text-xs font-semibold text-base-content/60 uppercase">Giáo trình bài học</span>
                 <p className="text-lg font-bold text-primary">
-                  {selectedCourse.lessons?.length || 0} bài học chuyên sâu
+                  {selectedCourse.total_lessons ?? selectedCourse.lessons?.length ?? 0} bài học chuyên sâu
                 </p>
               </div>
               {!selectedCourse.is_enrolled ? (
@@ -1241,8 +1278,62 @@ export default function CoursesPage({ onNavigate, params }) {
               )}
             </div>
 
+            {(selectedCourse.prerequisites || selectedCourse.learning_outcomes?.length || ((selectedCourse.is_enrolled || isAdmin) && selectedCourse.capstone_project) || (isAdmin && selectedCourse.sources?.length)) && (
+              <section className="mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {selectedCourse.prerequisites && (
+                  <div className="p-3 rounded-xl bg-base-200/40 border border-base-300">
+                    <h4 className="text-xs font-bold uppercase text-base-content/60 mb-1">Điều kiện tiên quyết</h4>
+                    <p className="text-sm text-base-content/80">{selectedCourse.prerequisites}</p>
+                  </div>
+                )}
+                {(selectedCourse.is_enrolled || isAdmin) && selectedCourse.capstone_project && (
+                  <div className="p-3 rounded-xl bg-secondary/5 border border-secondary/20">
+                    <h4 className="text-xs font-bold uppercase text-secondary mb-1">Đồ án cuối khóa</h4>
+                    <p className="text-sm text-base-content/80">{selectedCourse.capstone_project}</p>
+                  </div>
+                )}
+                {selectedCourse.learning_outcomes?.length > 0 && (
+                  <div className="p-3 rounded-xl bg-primary/5 border border-primary/20">
+                    <h4 className="text-xs font-bold uppercase text-primary mb-2">Sau khóa học, bạn có thể</h4>
+                    <ul className="space-y-1.5 text-sm text-base-content/80">
+                      {selectedCourse.learning_outcomes.map((outcome, index) => (
+                        <li key={index} className="flex gap-2"><span className="text-primary">✓</span><span>{outcome}</span></li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {isAdmin && selectedCourse.sources?.length > 0 && (
+                  <div className="p-3 rounded-xl bg-base-200/40 border border-base-300">
+                    <h4 className="text-xs font-bold uppercase text-base-content/60 mb-2">Nguồn tham khảo</h4>
+                    <ul className="space-y-2 text-sm">
+                      {selectedCourse.sources.map((source, index) => (
+                        <li key={`${source.name}-${index}`}>
+                          {/^https?:\/\//i.test(source.url || "") ? (
+                            <a href={source.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+                              {source.name} ↗
+                            </a>
+                          ) : (
+                            <span className="font-semibold">{source.name}</span>
+                          )}
+                          {source.note && <p className="text-xs text-base-content/60 mt-0.5">{source.note}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-[11px] text-base-content/50 mt-2">Liên kết đến tài liệu gốc; hãy xem điều khoản và giấy phép tại từng nguồn.</p>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {!selectedCourse.is_enrolled && !isAdmin && (
+              <div className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
+                <p className="font-bold text-base-content">Nội dung bài học dành cho học viên đã đăng ký</p>
+                <p className="mt-1 text-base-content/70">Đăng nhập và tham gia khóa học để mở bài giảng, bài tập và tiến độ học tập.</p>
+              </div>
+            )}
+
             {/* Tab chuyển đổi: Bài học / Bài viết liên quan */}
-            <div className="tabs tabs-boxed p-1 bg-base-200 mb-4">
+            {(selectedCourse.is_enrolled || isAdmin) && <div className="tabs tabs-boxed p-1 bg-base-200 mb-4">
               <button
                 type="button"
                 onClick={() => setCourseDetailTab("lessons")}
@@ -1257,10 +1348,10 @@ export default function CoursesPage({ onNavigate, params }) {
               >
                 📰 Bài viết liên quan{relatedArticles.length > 0 ? ` (${relatedArticles.length})` : ""}
               </button>
-            </div>
+            </div>}
 
             {/* TAB 1: GIÁO TRÌNH BÀI HỌC */}
-            {courseDetailTab === "lessons" && (
+            {(selectedCourse.is_enrolled || isAdmin) && courseDetailTab === "lessons" && (
             <div className="animate-fade-in">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h4 className="font-bold text-base-content text-sm uppercase tracking-wider text-base-content/80">
@@ -1402,7 +1493,7 @@ export default function CoursesPage({ onNavigate, params }) {
             )}
 
             {/* TAB 2: BÀI VIẾT LIÊN QUAN ĐẾN KHÓA HỌC */}
-            {courseDetailTab === "articles" && (
+            {(selectedCourse.is_enrolled || isAdmin) && courseDetailTab === "articles" && (
               <div className="animate-fade-in min-h-[200px]">
                 <p className="text-xs text-base-content/60 mb-3">
                   Các bài viết thuộc chuyên mục <span className="font-bold text-primary">{selectedCourse.category_name || "Công nghệ"}</span> giúp bạn củng cố kiến thức cho khóa học này.
@@ -1569,6 +1660,37 @@ export default function CoursesPage({ onNavigate, params }) {
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <textarea
+                  rows="2"
+                  placeholder="Điều kiện tiên quyết (nếu có)"
+                  value={newPrerequisites}
+                  onChange={(e) => setNewPrerequisites(e.target.value)}
+                  className="textarea textarea-bordered w-full rounded-xl text-xs"
+                />
+                <textarea
+                  rows="2"
+                  placeholder="Đồ án cuối khóa"
+                  value={newCapstoneProject}
+                  onChange={(e) => setNewCapstoneProject(e.target.value)}
+                  className="textarea textarea-bordered w-full rounded-xl text-xs"
+                />
+                <textarea
+                  rows="3"
+                  placeholder="Mục tiêu đầu ra (mỗi dòng một mục)"
+                  value={newLearningOutcomes}
+                  onChange={(e) => setNewLearningOutcomes(e.target.value)}
+                  className="textarea textarea-bordered w-full rounded-xl text-xs"
+                />
+                <textarea
+                  rows="3"
+                  placeholder={"Nguồn tham khảo (mỗi dòng: Tên | https://URL | Ghi chú)\nVí dụ: MDN | https://developer.mozilla.org/ | Tài liệu web"}
+                  value={newSourcesText}
+                  onChange={(e) => setNewSourcesText(e.target.value)}
+                  className="textarea textarea-bordered w-full rounded-xl text-xs"
+                />
+              </div>
+
               {/* Danh sách bài giảng & Video hướng dẫn */}
               <div className="space-y-3 pt-2">
                 <div className="flex items-center justify-between">
@@ -1646,6 +1768,27 @@ export default function CoursesPage({ onNavigate, params }) {
                           className="textarea textarea-bordered textarea-xs w-full rounded-lg text-xs"
                         />
                       </div>
+                      <textarea
+                        rows="2"
+                        placeholder="Mục tiêu bài học (mỗi dòng một mục)"
+                        value={lesson.learning_objectives_text || ""}
+                        onChange={(e) => handleUpdateNewLesson(idx, "learning_objectives_text", e.target.value)}
+                        className="textarea textarea-bordered textarea-xs w-full rounded-lg text-xs"
+                      />
+                      <textarea
+                        rows="2"
+                        placeholder="Thử thách thực hành"
+                        value={lesson.challenge || ""}
+                        onChange={(e) => handleUpdateNewLesson(idx, "challenge", e.target.value)}
+                        className="textarea textarea-bordered textarea-xs w-full rounded-lg text-xs"
+                      />
+                      <textarea
+                        rows="2"
+                        placeholder="Mẹo hoặc lưu ý"
+                        value={lesson.tips || ""}
+                        onChange={(e) => handleUpdateNewLesson(idx, "tips", e.target.value)}
+                        className="textarea textarea-bordered textarea-xs w-full rounded-lg text-xs"
+                      />
                     </div>
                   ))}
                 </div>
@@ -1770,6 +1913,37 @@ export default function CoursesPage({ onNavigate, params }) {
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <textarea
+                  rows="2"
+                  placeholder="Điều kiện tiên quyết (nếu có)"
+                  value={editPrerequisites}
+                  onChange={(e) => setEditPrerequisites(e.target.value)}
+                  className="textarea textarea-bordered w-full rounded-xl text-xs"
+                />
+                <textarea
+                  rows="2"
+                  placeholder="Đồ án cuối khóa"
+                  value={editCapstoneProject}
+                  onChange={(e) => setEditCapstoneProject(e.target.value)}
+                  className="textarea textarea-bordered w-full rounded-xl text-xs"
+                />
+                <textarea
+                  rows="3"
+                  placeholder="Mục tiêu đầu ra (mỗi dòng một mục)"
+                  value={editLearningOutcomes}
+                  onChange={(e) => setEditLearningOutcomes(e.target.value)}
+                  className="textarea textarea-bordered w-full rounded-xl text-xs"
+                />
+                <textarea
+                  rows="3"
+                  placeholder="Nguồn tham khảo (mỗi dòng: Tên | https://URL | Ghi chú)"
+                  value={editSourcesText}
+                  onChange={(e) => setEditSourcesText(e.target.value)}
+                  className="textarea textarea-bordered w-full rounded-xl text-xs"
+                />
+              </div>
+
               {/* Danh sách bài giảng & Video hướng dẫn khi sửa */}
               <div className="space-y-3 pt-2">
                 <div className="flex items-center justify-between">
@@ -1847,6 +2021,27 @@ export default function CoursesPage({ onNavigate, params }) {
                           className="textarea textarea-bordered textarea-xs w-full rounded-lg text-xs"
                         />
                       </div>
+                      <textarea
+                        rows="2"
+                        placeholder="Mục tiêu bài học (mỗi dòng một mục)"
+                        value={lesson.learning_objectives_text || ""}
+                        onChange={(e) => handleUpdateEditLesson(idx, "learning_objectives_text", e.target.value)}
+                        className="textarea textarea-bordered textarea-xs w-full rounded-lg text-xs"
+                      />
+                      <textarea
+                        rows="2"
+                        placeholder="Thử thách thực hành"
+                        value={lesson.challenge || ""}
+                        onChange={(e) => handleUpdateEditLesson(idx, "challenge", e.target.value)}
+                        className="textarea textarea-bordered textarea-xs w-full rounded-lg text-xs"
+                      />
+                      <textarea
+                        rows="2"
+                        placeholder="Mẹo hoặc lưu ý"
+                        value={lesson.tips || ""}
+                        onChange={(e) => handleUpdateEditLesson(idx, "tips", e.target.value)}
+                        className="textarea textarea-bordered textarea-xs w-full rounded-lg text-xs"
+                      />
                     </div>
                   ))}
                 </div>

@@ -1,6 +1,12 @@
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+
+
+class CourseSource(BaseModel):
+    name: str
+    url: HttpUrl
+    note: Optional[str] = None
 
 
 class LessonCreate(BaseModel):
@@ -10,6 +16,9 @@ class LessonCreate(BaseModel):
     video_url: Optional[str] = None
     duration_minutes: int = 15
     order_index: int = 0
+    learning_objectives: List[str] = Field(default_factory=list)
+    challenge: Optional[str] = None
+    tips: Optional[str] = None
 
 
 class LessonUpdate(BaseModel):
@@ -20,6 +29,9 @@ class LessonUpdate(BaseModel):
     video_url: Optional[str] = None
     duration_minutes: int = 15
     order_index: Optional[int] = 0
+    learning_objectives: Optional[List[str]] = None
+    challenge: Optional[str] = None
+    tips: Optional[str] = None
 
 
 class LessonPatchRequest(BaseModel):
@@ -27,6 +39,9 @@ class LessonPatchRequest(BaseModel):
     title: Optional[str] = None
     content: Optional[str] = None
     duration_minutes: Optional[int] = None
+    learning_objectives: Optional[List[str]] = None
+    challenge: Optional[str] = None
+    tips: Optional[str] = None
 
 
 class LessonResponse(BaseModel):
@@ -39,6 +54,9 @@ class LessonResponse(BaseModel):
     video_url: Optional[str] = None
     duration_minutes: int
     order_index: int
+    learning_objectives: List[str] = Field(default_factory=list)
+    challenge: Optional[str] = None
+    tips: Optional[str] = None
     is_completed: bool = False
 
     model_config = ConfigDict(from_attributes=True)
@@ -51,7 +69,11 @@ class CourseCreate(BaseModel):
     category_name: Optional[str] = None
     level: str = "beginner"
     cover_image: Optional[str] = None
-    lessons: Optional[List[LessonCreate]] = []
+    prerequisites: Optional[str] = ""
+    learning_outcomes: List[str] = Field(default_factory=list)
+    capstone_project: Optional[str] = None
+    sources: List[CourseSource] = Field(default_factory=list)
+    lessons: Optional[List[LessonCreate]] = None
 
 
 class CourseUpdate(BaseModel):
@@ -61,6 +83,10 @@ class CourseUpdate(BaseModel):
     category_name: Optional[str] = None
     level: Optional[str] = None
     cover_image: Optional[str] = None
+    prerequisites: Optional[str] = None
+    learning_outcomes: Optional[List[str]] = None
+    capstone_project: Optional[str] = None
+    sources: Optional[List[CourseSource]] = None
     status: Optional[str] = None
     lessons: Optional[List[LessonUpdate]] = None
 
@@ -70,6 +96,10 @@ class CourseResponse(BaseModel):
     title: str
     slug: str
     description: str
+    prerequisites: Optional[str] = ""
+    learning_outcomes: List[str] = Field(default_factory=list)
+    capstone_project: Optional[str] = None
+    sources: List[CourseSource] = Field(default_factory=list)
     level: str
     cover_image: Optional[str] = None
     instructor_name: Optional[str] = None
@@ -89,6 +119,10 @@ class CourseDetailResponse(BaseModel):
     title: str
     slug: str
     description: str
+    prerequisites: Optional[str] = ""
+    learning_outcomes: List[str] = Field(default_factory=list)
+    capstone_project: Optional[str] = None
+    sources: List[CourseSource] = Field(default_factory=list)
     level: str
     cover_image: Optional[str] = None
     instructor_name: Optional[str] = None

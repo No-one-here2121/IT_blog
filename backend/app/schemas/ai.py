@@ -1,12 +1,12 @@
-from typing import Optional, List
-from pydantic import BaseModel
+from typing import Optional, List, Literal
+from pydantic import BaseModel, Field
 
 
 class CodeExplainRequest(BaseModel):
-    code_snippet: str
-    language: Optional[str] = "python"
+    code_snippet: str = Field(min_length=1, max_length=12000)
+    language: Optional[str] = Field(default="python", max_length=40)
     context_title: Optional[str] = None
-    action: Optional[str] = "explain"  # "explain", "debug", "optimize", "refactor"
+    action: Optional[Literal["explain", "debug", "optimize", "refactor"]] = "explain"
 
 
 class CodeExplainResponse(BaseModel):

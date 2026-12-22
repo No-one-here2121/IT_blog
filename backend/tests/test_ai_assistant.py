@@ -39,6 +39,13 @@ def test_ai_explain_code(client: TestClient, test_user_token: str):
     assert resp_debug.json()["action"] == "debug"
     assert "Exception" in resp_debug.json()["improved_code"]
 
+    oversized = client.post(
+        "/api/v1/ai/explain-code",
+        json={"code_snippet": "x" * 12001, "language": "python"},
+        headers=headers
+    )
+    assert oversized.status_code == 422
+
     # Optimize action
     resp_opt = client.post(
         "/api/v1/ai/explain-code",
