@@ -7,6 +7,10 @@ import { api } from "../services/api";
 import MarkdownRenderer, { MarkdownImage } from "../components/MarkdownRenderer";
 import TableOfContents from "../components/TableOfContents";
 import RichEditorToolbar from "../components/RichEditorToolbar";
+import MultiImageUploader, {
+  uploadMultiImages,
+  formatImagesToMarkdown,
+} from "../components/MultiImageUploader";
 
 const DRAFT_KEY = "it_blog_post_draft";
 
@@ -194,6 +198,9 @@ export default function CreatePostPage({ editPostData, onNavigate, onPostCreated
   const contentRef = useRef(null);
   const coverFileRef = useRef(null);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [showMultiImagePanel, setShowMultiImagePanel] = useState(false);
+  const [multiImageItems, setMultiImageItems] = useState([]);
+  const [uploadingMultiImages, setUploadingMultiImages] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [techStackVersion, setTechStackVersion] = useState(
     editPostData?.techStackVersion || editPostData?.tech_stack_version || savedDraft?.techStackVersion || ""
@@ -1120,6 +1127,78 @@ ${content}
                   />
                 </div>
               )}
+
+              {/* Tải lên nhiều ảnh kèm mô tả riêng cho từng ảnh */}
+              <div className="mt-3 pt-3 border-t border-base-200">
+                <button
+                  type="button"
+                  onClick={() => setShowMultiImagePanel((v) => !v)}
+                  className="btn btn-xs btn-outline btn-secondary font-bold gap-1.5 rounded-lg"
+                >
+                  <span>🖼️</span>
+                  <span>
+                    {showMultiImagePanel
+                      ? "Ẩn bộ tải nhiều ảnh"
+                      : "Thêm nhiều ảnh kèm mô tả (Gallery / Bài viết)"}
+                  </span>
+                  {multiImageItems.length > 0 && (
+                    <span className="badge badge-xs badge-secondary text-white">
+                      {multiImageItems.length}
+                    </span>
+                  )}
+                </button>
+
+                {showMultiImagePanel && (
+                  <div className="mt-3 p-3 rounded-2xl bg-base-200/40 border border-base-300 space-y-3">
+                    <MultiImageUploader
+                      items={multiImageItems}
+                      onChange={setMultiImageItems}
+                      onError={(msg) => addToast(msg, "warning")}
+                      disabled={uploadingMultiImages}
+                    />
+                    {multiImageItems.length > 0 && (
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={uploadingMultiImages}
+                          onClick={() => setMultiImageItems([])}
+                          className="btn btn-xs btn-ghost rounded-lg"
+                        >
+                          Xóa tất cả
+                        </button>
+                        <button
+                          type="button"
+                          disabled={uploadingMultiImages}
+                          onClick={async () => {
+                            setUploadingMultiImages(true);
+                            try {
+                              const uploaded = await uploadMultiImages(multiImageItems);
+                              if (uploaded.length === 0) return;
+                              if (!coverImage.trim()) {
+                                setCoverImage(uploaded[0].url);
+                              }
+                              const mdBlock = formatImagesToMarkdown(uploaded, title.trim() || "Ảnh");
+                              setContent((prev) => `${prev ? `${prev.trim()}\n\n` : ""}${mdBlock}\n`);
+                              setMultiImageItems([]);
+                              setShowMultiImagePanel(false);
+                              addToast(`Đã chèn ${uploaded.length} ảnh kèm mô tả vào bài viết! 📸`, "success");
+                            } catch (err) {
+                              addToast(err?.message || "Không thể tải lên bộ ảnh.", "error");
+                            } finally {
+                              setUploadingMultiImages(false);
+                            }
+                          }}
+                          className="btn btn-xs btn-primary text-white font-bold rounded-lg"
+                        >
+                          {uploadingMultiImages
+                            ? "Đang tải lên..."
+                            : `Chèn ${multiImageItems.length} ảnh vào bài viết`}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Tóm tắt */}

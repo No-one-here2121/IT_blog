@@ -1,8 +1,12 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo } from "react";
 import { useBlog } from "../context/BlogContext";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { api } from "../services/api";
+import MultiImageUploader, {
+  uploadMultiImages,
+  formatImagesToMarkdown,
+  extractImagesFromPost,
+} from "../components/MultiImageUploader";
 
 const GALLERY_TAGS = [
   { id: "all", label: "✨ Tất cả" },
@@ -21,27 +25,29 @@ export default function GalleryPage({ onNavigate }) {
   const [activeTag, setActiveTag] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedItem, setSelectedItem] = useState(null);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
 
-  // Modal Đăng ảnh riêng cho Góc Ngoài Lề (Flickr-style)
+  // Modal Đăng ảnh riêng cho Góc Ngoài Lề (Flickr-style, hỗ trợ nhiều ảnh + mô tả từng ảnh)
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [photoTitle, setPhotoTitle] = useState("");
   const [photoCategory, setPhotoCategory] = useState("desksetup");
   const [photoDescription, setPhotoDescription] = useState("");
   const [gearSetup, setGearSetup] = useState("");
-  const [photoFile, setPhotoFile] = useState(null);
-  const [photoPreview, setPhotoPreview] = useState("");
-  const [photoUrlInput, setPhotoUrlInput] = useState("");
-  const [imageInputMode, setImageInputMode] = useState("file"); // "file" | "url"
+  const [galleryItems, setGalleryItems] = useState([]);
   const [uploading, setUploading] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef(null);
+
+  const getCatName = (post) =>
+    typeof post?.category === "string" ? post.category : (post?.category?.name || "");
+  const getTagName = (tag) =>
+    typeof tag === "string" ? tag : (tag?.name || "");
 
   // Lọc các bài viết thuộc chuyên mục "Ngoài Lề" hoặc có hình ảnh / tag ngoài lề
   const offTopicPosts = useMemo(() => {
     return posts.filter((p) => {
-      const isOffTopicCat = (p.category || "").toLowerCase().includes("ngoài lề") || (p.category || "").toLowerCase().includes("ngoai le");
+      const catLower = getCatName(p).toLowerCase();
+      const isOffTopicCat = catLower.includes("ngoài lề") || catLower.includes("ngoai le");
       const hasOffTopicTag = (p.tags || []).some((t) =>
-        ["ngoàilề", "ngoai-le", "desksetup", "goclaptrinh", "chiaseanh", "devlife", "meme"].includes(t.toLowerCase().replace("#", ""))
+        ["ngoàilề", "ngoai-le", "desksetup", "goclaptrinh", "chiaseanh", "devlife", "meme"].includes(getTagName(t).toLowerCase().replace("#", ""))
       );
       // Hoặc bài viết có ảnh cover đẹp
       const hasCover = Boolean(p.coverImage || p.cover_image);
@@ -54,7 +60,7 @@ export default function GalleryPage({ onNavigate }) {
     return offTopicPosts.filter((item) => {
       if (activeTag !== "all") {
         const hasTag = (item.tags || []).some((t) =>
-          t.toLowerCase().replace("#", "") === activeTag.toLowerCase()
+          getTagName(t).toLowerCase().replace("#", "") === activeTag.toLowerCase()
         );
         if (!hasTag) return false;
       }
@@ -86,99 +92,37 @@ export default function GalleryPage({ onNavigate }) {
     }, "Vui lòng đăng nhập để đăng ảnh lên Góc ngoài lề!");
   };
 
-  const handleFileSelect = (file) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      addToast("Vui lòng chọn tệp định dạng hình ảnh (JPG, PNG, WebP, GIF)!", "warning");
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      addToast("Dung lượng ảnh quá lớn (tối đa 8MB)!", "warning");
-      return;
-    }
-    setPhotoFile(file);
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      setPhotoPreview(e.target.result);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e) => {
-    e.preventDefault();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const files = e.dataTransfer.files;
-    if (files && files.length > 0) {
-      handleFileSelect(files[0]);
-    }
-  };
-
-  const handleClearSelectedImage = () => {
-    setPhotoFile(null);
-    setPhotoPreview("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
   const handleSubmitPhoto = async (e) => {
     e.preventDefault();
     if (!photoTitle.trim()) {
       addToast("Vui lòng nhập tiêu đề bức ảnh hoặc bộ ảnh!", "warning");
       return;
     }
+    if (galleryItems.length === 0) {
+      addToast("Vui lòng chọn ít nhất 1 ảnh (hoặc dán link ảnh)!", "warning");
+      return;
+    }
 
-    let finalCoverUrl;
     setUploading(true);
-
     try {
-      if (imageInputMode === "file") {
-        if (!photoFile) {
-          addToast("Vui lòng chọn hoặc tải lên một tệp ảnh!", "warning");
-          setUploading(false);
-          return;
-        }
-
-        const uploadRes = await api.uploads.uploadImage(photoFile);
-        if (!uploadRes?.url) throw new Error("Máy chủ không trả về đường dẫn ảnh.");
-        const rawUrl = uploadRes.url;
-        const apiBase = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
-        const originBase = apiBase.startsWith("http")
-          ? new URL(apiBase).origin
-          : window.location.origin;
-        finalCoverUrl = rawUrl.startsWith("http") ? rawUrl : new URL(rawUrl, originBase).toString();
-      } else {
-        if (!photoUrlInput.trim()) {
-          addToast("Vui lòng dán liên kết URL hình ảnh!", "warning");
-          setUploading(false);
-          return;
-        }
-        finalCoverUrl = photoUrlInput.trim();
-      }
-
-      if (!finalCoverUrl) {
+      const uploadedImages = await uploadMultiImages(galleryItems);
+      if (uploadedImages.length === 0) {
         addToast("Chưa có hình ảnh hợp lệ để đăng tải!", "warning");
         setUploading(false);
         return;
       }
 
+      const finalCoverUrl = uploadedImages[0].url;
       const tagsList = ["ngoàilề", photoCategory];
       if (gearSetup.trim()) {
         tagsList.push("setup", "gear");
       }
 
-      let markdownContent = `![${photoTitle.trim()}](${finalCoverUrl})\n\n`;
+      let markdownContent = "";
       if (photoDescription.trim()) {
         markdownContent += `${photoDescription.trim()}\n\n`;
       }
+      markdownContent += `${formatImagesToMarkdown(uploadedImages, photoTitle.trim())}\n\n`;
       if (gearSetup.trim()) {
         markdownContent += `### ⚙️ Thông số & Trang thiết bị (Gear / Setup)\n${gearSetup.trim()}\n`;
       }
@@ -189,20 +133,18 @@ export default function GalleryPage({ onNavigate }) {
         tags: tagsList,
         coverImage: finalCoverUrl,
         cover_image: finalCoverUrl,
-        excerpt: photoDescription.trim().slice(0, 160) || photoTitle.trim(),
+        excerpt: photoDescription.trim().slice(0, 160) || uploadedImages[0].caption || photoTitle.trim(),
         content: markdownContent,
         status: "approved"
       };
 
       const created = await createPost(postPayload);
       if (created) {
-        addToast("Đã đăng tải ảnh lên Góc ngoài lề thành công! 📸🎉", "success");
+        addToast(`Đã đăng tải ${uploadedImages.length} ảnh lên Góc ngoài lề thành công! 📸🎉`, "success");
         setPhotoTitle("");
         setPhotoDescription("");
         setGearSetup("");
-        setPhotoFile(null);
-        setPhotoPreview("");
-        setPhotoUrlInput("");
+        setGalleryItems([]);
         setShowUploadModal(false);
         setActiveTag(photoCategory);
       }
@@ -297,7 +239,7 @@ export default function GalleryPage({ onNavigate }) {
             return (
               <div
                 key={item.id}
-                onClick={() => setSelectedItem(item)}
+                onClick={() => { setSelectedItem(item); setLightboxIndex(0); }}
                 className="break-inside-avoid card bg-base-100 border border-base-300 rounded-2xl overflow-hidden hover:border-primary/50 hover:shadow-xl transition-all duration-300 cursor-pointer group relative"
               >
                 {/* Photo with hover vignette overlay */}
@@ -323,7 +265,7 @@ export default function GalleryPage({ onNavigate }) {
                     <div className="space-y-1 text-white">
                       <div className="flex items-center gap-1.5 text-xs text-white/80">
                         <span className="badge badge-xs badge-primary text-white font-bold">
-                          {item.category}
+                          {getCatName(item) || "Ngoài Lề"}
                         </span>
                         <span>•</span>
                         <span>{item.readTime || "3 phút"}</span>
@@ -365,20 +307,53 @@ export default function GalleryPage({ onNavigate }) {
         </div>
       )}
 
-      {/* Flickr Quick-View Lightbox Modal */}
-      {selectedItem && (
+      {/* Flickr Quick-View Lightbox Modal (supports multi-photo albums with captions) */}
+      {selectedItem && (() => {
+        const albumImages = extractImagesFromPost(selectedItem);
+        const safeIdx = Math.min(lightboxIndex, Math.max(0, albumImages.length - 1));
+        const activePhoto = albumImages[safeIdx] || { url: selectedItem.coverImage || selectedItem.cover_image, caption: selectedItem.title };
+
+        return (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 animate-fade-in"
-          onClick={(e) => { if (e.target === e.currentTarget) setSelectedItem(null); }}
+          onClick={(e) => { if (e.target === e.currentTarget) { setSelectedItem(null); setLightboxIndex(0); } }}
         >
           <div className="relative w-full max-w-4xl bg-base-100 rounded-3xl shadow-2xl border border-base-300 overflow-hidden flex flex-col lg:flex-row max-h-[92vh]">
             {/* Cột hiển thị ảnh lớn */}
-            <div className="lg:w-3/5 bg-black/95 flex items-center justify-center p-4 relative min-h-[300px]">
+            <div className="lg:w-3/5 bg-black/95 flex flex-col items-center justify-center p-4 relative min-h-[300px]">
               <img
-                src={selectedItem.coverImage || selectedItem.cover_image}
-                alt={selectedItem.title}
-                className="max-h-[80vh] w-auto max-w-full object-contain rounded-xl"
+                src={activePhoto.url}
+                alt={activePhoto.caption || selectedItem.title}
+                className="max-h-[72vh] w-auto max-w-full object-contain rounded-xl"
               />
+              {albumImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIndex((i) => (i - 1 + albumImages.length) % albumImages.length)}
+                    className="btn btn-sm btn-circle bg-black/60 border-white/20 text-white hover:bg-black/80 absolute left-3 top-1/2 -translate-y-1/2"
+                    title="Ảnh trước"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIndex((i) => (i + 1) % albumImages.length)}
+                    className="btn btn-sm btn-circle bg-black/60 border-white/20 text-white hover:bg-black/80 absolute right-3 top-1/2 -translate-y-1/2"
+                    title="Ảnh tiếp"
+                  >
+                    ›
+                  </button>
+                  <span className="badge badge-sm bg-black/70 text-white border-white/20 font-bold absolute top-3 left-3">
+                    {safeIdx + 1} / {albumImages.length}
+                  </span>
+                </>
+              )}
+              {activePhoto.caption && (
+                <p className="text-xs text-white/85 text-center mt-2 px-3 italic max-w-full line-clamp-2">
+                  {activePhoto.caption}
+                </p>
+              )}
             </div>
 
             {/* Cột thông tin & bình luận nhanh */}
@@ -406,7 +381,7 @@ export default function GalleryPage({ onNavigate }) {
 
                 <div className="space-y-3 pt-3">
                   <span className="badge badge-primary text-white font-bold text-xs">
-                    {selectedItem.category}
+                    {getCatName(selectedItem) || "Ngoài Lề"}
                   </span>
                   <h2 className="text-lg font-black text-base-content leading-snug">
                     {selectedItem.title}
@@ -416,11 +391,14 @@ export default function GalleryPage({ onNavigate }) {
                   </p>
 
                   <div className="flex flex-wrap gap-1.5 pt-2">
-                    {(selectedItem.tags || []).map((t) => (
-                      <span key={t} className="badge badge-xs badge-outline">
-                        #{t}
-                      </span>
-                    ))}
+                    {(selectedItem.tags || []).map((t, idx) => {
+                      const tagLabel = getTagName(t);
+                      return (
+                        <span key={`${tagLabel}-${idx}`} className="badge badge-xs badge-outline">
+                          #{tagLabel}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -449,7 +427,8 @@ export default function GalleryPage({ onNavigate }) {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Flickr-Style Dedicated Photo Upload Modal */}
       {showUploadModal && (
@@ -492,117 +471,17 @@ export default function GalleryPage({ onNavigate }) {
 
             {/* Form body */}
             <form onSubmit={handleSubmitPhoto} className="p-5 space-y-4 overflow-y-auto">
-              {/* Tabs chuyển đổi nguồn ảnh: Tải từ máy vs Link Online */}
+              {/* Bộ ảnh (hỗ trợ tải nhiều ảnh + mô tả cho từng ảnh) */}
               <div>
                 <label className="block text-xs font-bold text-base-content/80 mb-1.5">
-                  Hình ảnh bài đăng <span className="text-error">*</span>
+                  Hình ảnh bài đăng ({galleryItems.length} ảnh) <span className="text-error">*</span>
                 </label>
-                <div className="join w-full mb-3">
-                  <button
-                    type="button"
-                    onClick={() => setImageInputMode("file")}
-                    className={`join-item btn btn-xs sm:btn-sm flex-1 font-bold ${
-                      imageInputMode === "file" ? "btn-primary text-white" : "btn-ghost border border-base-300"
-                    }`}
-                  >
-                    📁 Tải ảnh từ máy tính
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setImageInputMode("url")}
-                    className={`join-item btn btn-xs sm:btn-sm flex-1 font-bold ${
-                      imageInputMode === "url" ? "btn-primary text-white" : "btn-ghost border border-base-300"
-                    }`}
-                  >
-                    🌐 Dán link ảnh Online
-                  </button>
-                </div>
-
-                {/* Chế độ 1: Tải ảnh từ máy tính */}
-                {imageInputMode === "file" && (
-                  <div>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleFileSelect(e.target.files?.[0])}
-                      className="hidden"
-                    />
-
-                    {photoPreview ? (
-                      <div className="relative rounded-2xl border-2 border-primary/40 bg-base-200/50 p-2 overflow-hidden group">
-                        <img
-                          src={photoPreview}
-                          alt="Preview"
-                          className="w-full max-h-64 object-contain rounded-xl mx-auto"
-                        />
-                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            className="btn btn-sm btn-neutral text-white font-bold rounded-xl"
-                          >
-                            Đổi ảnh khác
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleClearSelectedImage}
-                            className="btn btn-sm btn-error text-white font-bold rounded-xl"
-                          >
-                            Xóa ảnh
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div
-                        onClick={() => fileInputRef.current?.click()}
-                        onDragOver={handleDragOver}
-                        onDragLeave={handleDragLeave}
-                        onDrop={handleDrop}
-                        className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2 ${
-                          isDragging
-                            ? "border-primary bg-primary/10 scale-[1.01]"
-                            : "border-base-300 hover:border-primary/60 bg-base-200/30 hover:bg-base-200/60"
-                        }`}
-                      >
-                        <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-2xl">
-                          📷
-                        </div>
-                        <div>
-                          <p className="text-xs sm:text-sm font-bold text-base-content">
-                            Kéo thả ảnh vào đây hoặc <span className="text-primary underline">bấm để chọn ảnh</span>
-                          </p>
-                          <p className="text-[11px] text-base-content/50 mt-0.5">
-                            Hỗ trợ JPG, PNG, GIF, WebP (Dung lượng tối đa 8MB)
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Chế độ 2: Dán đường dẫn URL */}
-                {imageInputMode === "url" && (
-                  <div className="space-y-2">
-                    <input
-                      type="url"
-                      value={photoUrlInput}
-                      onChange={(e) => setPhotoUrlInput(e.target.value)}
-                      placeholder="https://images.unsplash.com/photo-... hoặc link Flickr, Imgur"
-                      className="input input-sm input-bordered w-full text-xs rounded-xl focus:input-primary"
-                    />
-                    {photoUrlInput && (
-                      <div className="rounded-xl border border-base-300 p-2 bg-base-200/40">
-                        <img
-                          src={photoUrlInput}
-                          alt="Preview URL"
-                          onError={(e) => { e.target.style.display = 'none'; }}
-                          className="w-full max-h-48 object-contain rounded-lg"
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
+                <MultiImageUploader
+                  items={galleryItems}
+                  onChange={setGalleryItems}
+                  onError={(msg) => addToast(msg, "warning")}
+                  disabled={uploading}
+                />
               </div>
 
               {/* Tiêu đề bài đăng ảnh */}
@@ -683,7 +562,7 @@ export default function GalleryPage({ onNavigate }) {
                 </button>
                 <button
                   type="submit"
-                  disabled={uploading || !photoTitle.trim() || (!photoPreview && !photoUrlInput.trim())}
+                  disabled={uploading || !photoTitle.trim() || galleryItems.length === 0}
                   className="btn btn-sm btn-primary text-white font-bold gap-1.5 rounded-xl shadow-md px-5"
                 >
                   {uploading ? (
