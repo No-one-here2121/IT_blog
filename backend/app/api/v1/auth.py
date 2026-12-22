@@ -499,13 +499,15 @@ def reset_password(
     now = datetime.now(timezone.utc)
     user = None
 
-    # 1. Kiểm tra xác thực bằng mã OTP 6 chữ số
+    # 1. Kiểm tra xác thực bằng mã OTP 6 chữ số (bắt buộc kèm email để tránh dò chéo)
     if data.email:
         attempt_key = data.email.lower().strip()
         user = db.query(User).filter(User.email == attempt_key).first()
-    else:
-        attempt_key = f"otp:{clean_token}"
-        user = db.query(User).filter(User.reset_otp == clean_token).first()
+    elif len(clean_token) <= 12:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Vui lòng cung cấp email cùng mã OTP khôi phục mật khẩu."
+        )
 
     if user and user.reset_otp and secrets.compare_digest(user.reset_otp, clean_token):
         # Kiểm tra thời hạn 10 phút của OTP (hỗ trợ cả SQLite naive và Postgres aware)

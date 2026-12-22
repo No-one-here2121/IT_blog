@@ -297,12 +297,13 @@ def test_read_article_hides_unpublished_post_from_anonymous_user(
     assert called is False
 
 
-def test_ai_moderation_and_optimization_with_gemini(client: TestClient):
+def test_ai_moderation_and_optimization_with_gemini(client: TestClient, test_user_token: str):
+    headers = {"Authorization": f"Bearer {test_user_token}"}
     # Test moderation for valid technical content
     mod_resp = client.post("/api/v1/ai/moderate", json={
         "title": "Xây dựng REST API với FastAPI và SQLAlchemy 2.0",
         "content": "Trong bài viết này, chúng ta sẽ tối ưu hóa hiệu năng truy vấn cơ sở dữ liệu PostgreSQL và cấu hình connection pool với Python."
-    })
+    }, headers=headers)
     assert mod_resp.status_code == 200
     mod_data = mod_resp.json()
     assert mod_data["is_safe"] is True
@@ -313,7 +314,7 @@ def test_ai_moderation_and_optimization_with_gemini(client: TestClient):
     spam_resp = client.post("/api/v1/ai/moderate", json={
         "title": "Chơi casino trực tuyến nhận tiền ngay",
         "content": "Đăng ký bet88 nhận ngay 100k trải nghiệm cá cược trực tuyến uy tín số 1."
-    })
+    }, headers=headers)
     assert spam_resp.status_code == 200
     spam_data = spam_resp.json()
     assert spam_data["is_safe"] is False
@@ -324,7 +325,7 @@ def test_ai_moderation_and_optimization_with_gemini(client: TestClient):
     opt_resp = client.post("/api/v1/ai/optimize-post", json={
         "title": "Docker và Kubernetes",
         "content": "Hướng dẫn triển khai microservices lên cụm Kubernetes sử dụng Docker container và helm chart."
-    })
+    }, headers=headers)
     assert opt_resp.status_code == 200
     opt_data = opt_resp.json()
     assert len(opt_data["suggested_titles"]) >= 1

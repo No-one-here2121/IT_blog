@@ -41,6 +41,17 @@ def record_behavior_event(
     """
     Ingest user interaction signals (view, read_30s, like, bookmark, click_tag).
     """
+    ALLOWED_EVENTS = {
+        "view", "read_15s", "read_30s", "read_deep", "scroll_deep",
+        "click_tag", "like", "bookmark", "comment", "share", "quick_skip"
+    }
+    clean_event = (data.event_type or "").lower().strip()
+    if clean_event not in ALLOWED_EVENTS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Loại sự kiện hành vi không hợp lệ."
+        )
+
     post_id = data.post_id
     if post_id and not db.query(Post.id).filter(Post.id == post_id).first():
         post_id = None
@@ -55,7 +66,7 @@ def record_behavior_event(
 
     event = UserBehaviorEvent(
         user_id=current_user.id if current_user else None,
-        event_type=data.event_type.lower(),
+        event_type=clean_event,
         post_id=post_id,
         category_id=category_id,
         tag_id=tag_id,

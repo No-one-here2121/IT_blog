@@ -33,7 +33,7 @@ router = APIRouter(prefix="/ai", tags=["AI Assistant & Gemini Moderation"])
 
 
 @router.post("/explain-code", response_model=CodeExplainResponse)
-def explain_code(req: CodeExplainRequest):
+def explain_code(req: CodeExplainRequest, current_user: User = Depends(get_current_active_user)):
     """
     Context-aware code assistant: Explain, Debug, Optimize, or Refactor code snippets using Gemini AI.
     """
@@ -216,7 +216,7 @@ def read_article(
 
 
 @router.post("/moderate", response_model=AIModerationResponse)
-def moderate_content(req: AIModerationRequest):
+def moderate_content(req: AIModerationRequest, current_user: User = Depends(get_current_active_user)):
     """
     AI Content Moderation: Automated filter for spam, toxicity, and IT topic relevance via Google Gemini AI.
     """
@@ -233,7 +233,7 @@ def moderate_content(req: AIModerationRequest):
 
 
 @router.post("/optimize-post", response_model=AIOptimizeResponse)
-def optimize_post(req: AIOptimizeRequest):
+def optimize_post(req: AIOptimizeRequest, current_user: User = Depends(get_current_active_user)):
     """
     AI Post Optimizer: Generate engaging titles, SEO metadata, and tag suggestions via Google Gemini AI.
     """

@@ -1359,6 +1359,24 @@ export default function CoursesPage({ onNavigate, params }) {
                 return true;
               });
 
+              if (!selectedCourse.is_enrolled && (selectedCourse.lessons || []).length === 0) {
+                return (
+                  <div className="text-center py-8 px-4 space-y-3 text-xs bg-primary/5 rounded-2xl border border-dashed border-primary/30">
+                    <p className="text-sm font-bold text-base-content">🔒 Nội dung giáo trình đang được khóa</p>
+                    <p className="text-base-content/70 max-w-md mx-auto">
+                      Hãy đăng ký tham gia khóa học miễn phí này để mở khóa toàn bộ {selectedCourse.total_lessons || 0} bài giảng, bài tập thực hành và lưu tiến độ học tập.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleEnroll(selectedCourse)}
+                      className="btn btn-primary btn-sm text-white font-bold rounded-xl shadow-sm"
+                    >
+                      🎓 Đăng ký mở khóa giáo trình ngay
+                    </button>
+                  </div>
+                );
+              }
+
               if (displayedLessons.length === 0) {
                 return (
                   <div className="text-center py-8 text-base-content/60 text-xs bg-base-200/40 rounded-xl border border-dashed border-base-300">

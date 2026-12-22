@@ -150,8 +150,11 @@ export default function GalleryPage({ onNavigate }) {
         const uploadRes = await api.uploads.uploadImage(photoFile);
         if (!uploadRes?.url) throw new Error("Máy chủ không trả về đường dẫn ảnh.");
         const rawUrl = uploadRes.url;
-        const serverBase = (import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1").replace("/api/v1", "");
-        finalCoverUrl = rawUrl.startsWith("http") ? rawUrl : `${serverBase}${rawUrl}`;
+        const apiBase = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
+        const originBase = apiBase.startsWith("http")
+          ? new URL(apiBase).origin
+          : window.location.origin;
+        finalCoverUrl = rawUrl.startsWith("http") ? rawUrl : new URL(rawUrl, originBase).toString();
       } else {
         if (!photoUrlInput.trim()) {
           addToast("Vui lòng dán liên kết URL hình ảnh!", "warning");

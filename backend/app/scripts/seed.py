@@ -247,6 +247,168 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
                 "read_time": "6 phút đọc",
                 "author": demo_author,
                 "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Tối Ưu Hóa Query PostgreSQL Với EXPLAIN ANALYZE & Composite Index",
+                "category": "Database",
+                "tags": ["PostgreSQL"],
+                "cover_image": "https://images.unsplash.com/photo-1544383835-bda2bc66a55d?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Đọc query plan, nhận diện Sequential Scan và thiết kế B-Tree Composite Index đúng thứ tự cột.",
+                "content": "# Tối ưu PostgreSQL thực chiến\n\nDùng `EXPLAIN ANALYZE` để phát hiện Seq Scan và tạo composite index `(status, category_id, created_at DESC)`.",
+                "views": 412, "read_time": "6 phút đọc", "author": admin, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Docker Multi-Stage Build: Giảm Image Python Từ 1.1GB Xuống 110MB",
+                "category": "DevOps",
+                "tags": ["Docker", "DevOps"],
+                "cover_image": "https://images.unsplash.com/photo-1605745341112-85968b19335b?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Tách builder stage khỏi runtime stage để loại bỏ gcc và cache pip trong container production.",
+                "content": "# Docker Multi-Stage Build\n\nChỉ copy thư viện đã biên dịch từ `builder` sang `python:3.11-slim` để image gọn nhẹ và an toàn.",
+                "views": 530, "read_time": "5 phút đọc", "author": demo_author, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Xây Dựng Rate Limiter Sliding Window Thread-Safe Bằng Python",
+                "category": "System",
+                "tags": ["Python", "Security"],
+                "cover_image": "https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Phân biệt Fixed Window, Token Bucket và Sliding Window Log bảo vệ API đăng nhập khỏi brute-force.",
+                "content": "# Sliding Window Rate Limiter\n\nLưu timestamp theo cửa sổ trượt trong `threading.Lock()` giúp chặn burst ở ranh giới phút.",
+                "views": 389, "read_time": "6 phút đọc", "author": admin, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "React 19 useActionState & Optimistic UI Trong Ứng Dụng Thực Tế",
+                "category": "Frontend",
+                "tags": ["React", "JavaScript"],
+                "cover_image": "https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Quản lý trạng thái pending, lỗi validation và rollback mượt mà khi gọi API bất đồng bộ trong React 19.",
+                "content": "# React 19 Form Actions\n\n`useActionState` gom gọn state loading + error + kết quả trả về từ server action.",
+                "views": 615, "read_time": "7 phút đọc", "author": demo_author, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Hiểu Rõ JWT Access Token vs Refresh Token Rotation & Thu Hồi Token",
+                "category": "System",
+                "tags": ["Security"],
+                "cover_image": "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Vì sao Access Token cần sống ngắn và Refresh Token bắt buộc phải xoay vòng kèm blacklist khi logout.",
+                "content": "# Refresh Token Rotation\n\nMỗi lần đổi token mới, Refresh Token cũ bị thu hồi ngay để chặn tấn công replay.",
+                "views": 740, "read_time": "8 phút đọc", "author": admin, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Chống Stored XSS & DOM XSS Trong Ứng Dụng Markdown React",
+                "category": "System",
+                "tags": ["Security", "React"],
+                "cover_image": "https://images.unsplash.com/photo-1563206767-5b18f218e8de?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Kiểm soát scheme `javascript:` trong link Markdown, cấm SVG thô khi upload và tránh `innerHTML`.",
+                "content": "# Bảo mật Markdown Renderer\n\nWhitelist `https://`, `http://`, `/` cho `href` và dùng `DOMParser` thay cho `innerHTML`.",
+                "views": 495, "read_time": "6 phút đọc", "author": admin, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Phòng Chống SSRF Khi Xây Dựng Trình Đọc Bài Viết Tự Động (Crawler)",
+                "category": "System",
+                "tags": ["Security", "Python"],
+                "cover_image": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Resolve DNS và chặn IP loopback, private RFC1918, metadata 169.254.169.254 trước khi fetch URL.",
+                "content": "# Chặn SSRF đúng cách\n\nKiểm tra IP đã resolve qua `ipaddress` và tắt tự động `follow_redirects` chưa kiểm duyệt.",
+                "views": 368, "read_time": "5 phút đọc", "author": admin, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Asyncio TaskGroup & Semaphore Trong Python 3.11+ Cho Tác Vụ I/O",
+                "category": "Backend",
+                "tags": ["Python"],
+                "cover_image": "https://images.unsplash.com/photo-1526379095098-d400fd0bf935?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Điều phối hàng trăm request đồng thời an toàn và giới hạn concurrency bằng `asyncio.Semaphore`.",
+                "content": "# Structured Concurrency\n\n`async with asyncio.TaskGroup() as tg:` thu gom ngoại lệ rõ ràng và tránh rò rỉ task.",
+                "views": 445, "read_time": "6 phút đọc", "author": demo_author, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Git Rebase Interactive & Bisect: Tìm Bug Hồi Quy Trong Vài Phút",
+                "category": "DevOps",
+                "tags": ["Git", "DevOps"],
+                "cover_image": "https://images.unsplash.com/photo-1556075798-4825dfaaf498?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Dùng `git bisect` tìm chính xác commit gây lỗi bằng tìm kiếm nhị phân.",
+                "content": "# Git Bisect\n\n`git bisect start` giúp khoanh vùng đúng commit làm hỏng build chỉ trong `O(log n)` bước.",
+                "views": 510, "read_time": "5 phút đọc", "author": demo_author, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Thiết Kế Hệ Thống Thông Báo Realtime Bằng WebSocket & FastAPI",
+                "category": "Backend",
+                "tags": ["FastAPI", "Python"],
+                "cover_image": "https://images.unsplash.com/photo-1518770660439-4636190af475?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Quản lý ConnectionManager đa tab theo `user_id` và cấu hình `proxy_read_timeout` cho Nginx.",
+                "content": "# WebSocket Realtime\n\nCấu hình `proxy_read_timeout 3600s;` trong Nginx để giữ kết nối WebSocket ổn định.",
+                "views": 392, "read_time": "7 phút đọc", "author": admin, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "CSS Grid & Container Queries: Component Tự Thích Nghi Mọi Khung Chứa",
+                "category": "Frontend",
+                "tags": ["TailwindCSS", "JavaScript"],
+                "cover_image": "https://images.unsplash.com/photo-1507721999472-8ed4421c4af2?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Dùng `@container` để card giao diện tự co giãn theo không gian cha mà không phụ thuộc viewport.",
+                "content": "# Container Queries\n\n`@container (min-width: 480px)` giúp tái sử dụng component linh hoạt giữa sidebar và main.",
+                "views": 340, "read_time": "5 phút đọc", "author": demo_author, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Tích Hợp Google OAuth 2.0 An Toàn Cho React SPA & FastAPI",
+                "category": "System",
+                "tags": ["Security", "FastAPI"],
+                "cover_image": "https://images.unsplash.com/photo-1573164713988-8665fc963095?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Xác thực Authorization Code trên backend, kiểm tra `aud` + `email_verified` và whitelist redirect.",
+                "content": "# Luồng Google OAuth 2.0\n\nBackend trao đổi `code` trực tiếp với Google và kiểm tra `email_verified` trước khi cấp JWT.",
+                "views": 580, "read_time": "7 phút đọc", "author": admin, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Giải Quyết Lỗi N+1 Query Trong SQLAlchemy 2.0 Với selectinload",
+                "category": "Database",
+                "tags": ["PostgreSQL", "Python"],
+                "cover_image": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Nhận biết lazy-loading bắn hàng trăm query và dùng `selectinload` tối ưu endpoint danh sách.",
+                "content": "# Eager Loading\n\n`selectinload(Post.tags)` giảm hàng trăm câu SQL lặp lại xuống còn 2 câu duy nhất.",
+                "views": 472, "read_time": "6 phút đọc", "author": admin, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Prompt Engineering Cho Code Review & Sinh Quiz Kỹ Thuật Với Gemini",
+                "category": "AI & Data",
+                "tags": ["Python", "FastAPI"],
+                "cover_image": "https://images.unsplash.com/photo-1677442136019-21780efad99a?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Kỹ thuật ép JSON Schema ổn định và thiết lập fallback cục bộ khi hết quota LLM.",
+                "content": "# Structured Output với Gemini\n\nLuôn validate JSON đầu ra và có cơ chế fallback an toàn khi dịch vụ AI tạm gián đoạn.",
+                "views": 640, "read_time": "6 phút đọc", "author": demo_author, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Clean Architecture Trong Backend: Tách Router, Service Và Repository",
+                "category": "Backend",
+                "tags": ["FastAPI", "Microservices"],
+                "cover_image": "https://images.unsplash.com/photo-1461749280684-dccba630e2f6?w=900&auto=format&fit=crop&q=80",
+                "excerpt": "Giữ tầng HTTP gọn nhẹ, dễ viết unit test và tránh lặp lại logic phân quyền.",
+                "content": "# Tách lớp rõ ràng\n\nRouter xử lý HTTP & RBAC; Service xử lý nghiệp vụ; Model/Repository thao tác CSDL.",
+                "views": 515, "read_time": "7 phút đọc", "author": admin, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Góc Setup Bàn Làm Việc Tối Giản: Màn Hình 27 Inch & Bàn Phím Custom",
+                "category": "Ngoài Lề",
+                "tags": ["Linux"],
+                "cover_image": "https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?w=1000&auto=format&fit=crop&q=80",
+                "excerpt": "Chia sẻ góc làm việc gọn gàng giúp giữ tập trung khi code đêm và vài mẹo đi dây nguồn ẩn.",
+                "content": "# Góc Setup Tối Giản\n\n![Bàn làm việc tối giản](https://images.unsplash.com/photo-1593642632559-0c6d3fc62b89?w=1000&auto=format&fit=crop&q=80)",
+                "views": 430, "read_time": "2 phút đọc", "author": demo_author, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Cuối Tuần Leo Núi Ba Vì: Sạc Lại Pin Sau Sprint Deploy Căng Thẳng",
+                "category": "Ngoài Lề",
+                "tags": ["Linux"],
+                "cover_image": "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1000&auto=format&fit=crop&q=80",
+                "excerpt": "Rời xa màn hình terminal một ngày để hít thở không khí rừng thông và nạp lại năng lượng.",
+                "content": "# Rời Bàn Phím Một Ngày\n\n![Rừng thông Ba Vì](https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1000&auto=format&fit=crop&q=80)",
+                "views": 378, "read_time": "2 phút đọc", "author": admin, "status": PostStatus.APPROVED.value
+            },
+            {
+                "title": "Kỷ Niệm Hackathon Đêm Trắng: Cà Phê Phin, Pizza Và Demo Lúc 6h Sáng",
+                "category": "Ngoài Lề",
+                "tags": ["Git"],
+                "cover_image": "https://images.unsplash.com/photo-1515187029135-18ee286d815b?w=1000&auto=format&fit=crop&q=80",
+                "excerpt": "Những bức ảnh hậu trường cùng team cày thâu đêm hoàn thiện sản phẩm trước giờ thuyết trình.",
+                "content": "# Đêm Hackathon Đáng Nhớ\n\n![Hackathon cùng đồng đội](https://images.unsplash.com/photo-1515187029135-18ee286d815b?w=1000&auto=format&fit=crop&q=80)",
+                "views": 520, "read_time": "3 phút đọc", "author": demo_author, "status": PostStatus.APPROVED.value
             }
         ]
 

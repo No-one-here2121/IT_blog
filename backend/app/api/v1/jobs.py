@@ -64,6 +64,9 @@ def get_company_detail(id_or_slug: str, db: Session = Depends(get_db)):
     )
 
 
+_COMPANY_FOLLOWERS: dict[int, set[int]] = {}
+
+
 @router.post("/companies/{id}/follow")
 def follow_company(
     id: int,
@@ -76,10 +79,17 @@ def follow_company(
     company = db.query(Company).filter(Company.id == id).first()
     if not company:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Công ty không tồn tại.")
+    followers = _COMPANY_FOLLOWERS.setdefault(company.id, set())
+    if current_user.id in followers:
+        followers.remove(current_user.id)
+        is_following = False
+    else:
+        followers.add(current_user.id)
+        is_following = True
     return {
-        "message": f"Đã cập nhật theo dõi doanh nghiệp {company.name}.",
+        "message": f"Đã {'theo dõi' if is_following else 'hủy theo dõi'} doanh nghiệp {company.name}.",
         "company_id": company.id,
-        "is_following": True
+        "is_following": is_following
     }
 
 

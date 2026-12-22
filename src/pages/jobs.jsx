@@ -149,6 +149,27 @@ export default function JobsPage({ onNavigate, params }) {
       } catch {
         setAppliedJobs([]);
       }
+      api.jobs.myApplications()
+        .then((apps) => {
+          if (cancelled || !Array.isArray(apps)) return;
+          const normalized = apps.map((a) => ({
+            jobId: a.job_post_id,
+            title: a.job_title || "Vị trí tuyển dụng",
+            company_name: a.company_name || "Doanh nghiệp",
+            salary_range: "",
+            location: "",
+            appliedAt: a.created_at ? new Date(a.created_at).toLocaleString("vi-VN") : new Date().toLocaleString("vi-VN"),
+            status: a.status || "Đã nộp hồ sơ",
+            resume_url: a.resume_url || ""
+          }));
+          setAppliedJobs(normalized);
+          try {
+            localStorage.setItem(appliedJobsStorageKey, JSON.stringify(normalized));
+          } catch {
+            // ignore
+          }
+        })
+        .catch(() => {});
     });
     return () => {
       cancelled = true;
@@ -749,17 +770,8 @@ ${rows}
     try {
       const detail = await api.jobs.getCompanyDetail(compIdOrSlug);
       setSelectedCompany(detail);
-    } catch {
-      setSelectedCompany({
-        id: job.company?.id || 1,
-        name: job.company_name,
-        location: job.location,
-        website: "https://careers.fpt.com",
-        logo: "https://images.unsplash.com/photo-1549923746-c502d488b3ea?w=120&q=80",
-        description: `Doanh nghiệp công nghệ tiên phong nghiên cứu và phát triển hệ sinh thái giải pháp CNTT, AI, Cloud và ứng dụng quy mô lớn cho hàng triệu người dùng tại Việt Nam và quốc tế.`,
-        tech_stack: job.skills || "Python, React, FastAPI, Docker, Kubernetes, AWS",
-        jobs: jobs.filter((j) => j.company_name === job.company_name)
-      });
+    } catch (err) {
+      addToast(err?.message || "Không thể tải hồ sơ doanh nghiệp lúc này.", "error");
     }
   };
 
@@ -767,17 +779,18 @@ ${rows}
     requireAuth(async () => {
       if (!selectedCompany) return;
       try {
-        await api.jobs.followCompany(selectedCompany.id);
-      } catch {
-        // Handled silently
+        const res = await api.jobs.followCompany(selectedCompany.id);
+        const nextFollow = typeof res?.is_following === "boolean" ? res.is_following : !isFollowingCompany;
+        setIsFollowingCompany(nextFollow);
+        addToast(
+          nextFollow
+            ? `Đã theo dõi ${selectedCompany.name}! Bạn sẽ nhận được thông báo khi có tin tuyển dụng mới 🔔`
+            : `Đã hủy theo dõi ${selectedCompany.name}.`,
+          "info"
+        );
+      } catch (err) {
+        addToast(err?.message || "Không thể cập nhật trạng thái theo dõi nhà tuyển dụng.", "error");
       }
-      setIsFollowingCompany(!isFollowingCompany);
-      addToast(
-        !isFollowingCompany
-          ? `Đã theo dõi ${selectedCompany.name}! Bạn sẽ nhận được thông báo khi có tin tuyển dụng mới 🔔`
-          : `Đã hủy theo dõi ${selectedCompany.name}.`,
-        "info"
-      );
     }, "Vui lòng đăng nhập để theo dõi nhà tuyển dụng!");
   };
 
