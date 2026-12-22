@@ -41,32 +41,29 @@ const saveStoredSavedCourseIds = (userId, idSet) => {
 };
 
 const getStoredCompletedLessonIds = (userId) => {
+  if (!userId) return new Set();
   try {
-    const raw = localStorage.getItem(`${COMPLETED_LESSONS_KEY}_${userId || "default"}`);
-    const globalRaw = localStorage.getItem(COMPLETED_LESSONS_KEY);
-    const set1 = raw ? JSON.parse(raw) : [];
-    const set2 = globalRaw ? JSON.parse(globalRaw) : [];
-    return new Set([...set1, ...set2].map(String));
+    const raw = localStorage.getItem(`${COMPLETED_LESSONS_KEY}_${userId}`);
+    const list = raw ? JSON.parse(raw) : [];
+    return new Set(list.map(String));
   } catch {
     return new Set();
   }
 };
 
 const saveStoredCompletedLessonId = (userId, lessonId, isCompleted = true) => {
+  if (!userId || !lessonId) return;
   try {
-    if (!lessonId) return;
     const strId = String(lessonId);
-    const keys = [`${COMPLETED_LESSONS_KEY}_${userId || "default"}`, COMPLETED_LESSONS_KEY];
-    keys.forEach((key) => {
-      const raw = localStorage.getItem(key);
-      let list = raw ? JSON.parse(raw) : [];
-      if (isCompleted) {
-        if (!list.includes(strId)) list.push(strId);
-      } else {
-        list = list.filter((id) => id !== strId);
-      }
-      localStorage.setItem(key, JSON.stringify(list));
-    });
+    const key = `${COMPLETED_LESSONS_KEY}_${userId}`;
+    const raw = localStorage.getItem(key);
+    let list = raw ? JSON.parse(raw) : [];
+    if (isCompleted) {
+      if (!list.includes(strId)) list.push(strId);
+    } else {
+      list = list.filter((id) => id !== strId);
+    }
+    localStorage.setItem(key, JSON.stringify(list));
   } catch {
     // ignore
   }
@@ -1220,12 +1217,24 @@ export default function CoursesPage({ onNavigate, params }) {
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    const nextLesson = (c.lessons || []).find((l) => !l.is_completed) || (c.lessons || [])[0];
+                  onClick={async () => {
+                    let targetCourse = c;
+                    if (!targetCourse.lessons || targetCourse.lessons.length === 0) {
+                      try {
+                        const fresh = await api.courses.get(c.id);
+                        if (fresh && fresh.id) {
+                          targetCourse = mergeCoursesWithStorage([fresh], currentUser?.id)[0] || fresh;
+                          setCourses((prev) => prev.map((item) => (String(item.id) === String(c.id) ? { ...item, ...targetCourse } : item)));
+                        }
+                      } catch {
+                        // fallback to modal
+                      }
+                    }
+                    const nextLesson = (targetCourse.lessons || []).find((l) => !l.is_completed) || (targetCourse.lessons || [])[0];
                     if (nextLesson) {
-                      handleStartLesson(c, nextLesson);
+                      handleStartLesson(targetCourse, nextLesson);
                     } else {
-                      openCourseModal(c);
+                      openCourseModal(targetCourse);
                     }
                   }}
                   className="btn btn-success btn-sm flex-1 rounded-xl font-bold text-white shadow-sm"

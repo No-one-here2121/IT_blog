@@ -100,10 +100,12 @@ export default function JobsPage({ onNavigate, params }) {
   const [selectedCompany, setSelectedCompany] = useState(null);
   const [isFollowingCompany, setIsFollowingCompany] = useState(false);
 
-  // Saved Jobs State
+  // Saved Jobs State (per user)
+  const savedJobsStorageKey = `it_blog_saved_jobs_${currentUser?.id || "guest"}`;
   const [savedJobIds, setSavedJobIds] = useState(() => {
+    if (!currentUser?.id) return [];
     try {
-      const saved = localStorage.getItem("it_blog_saved_jobs");
+      const saved = localStorage.getItem(`it_blog_saved_jobs_${currentUser.id}`);
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -114,8 +116,9 @@ export default function JobsPage({ onNavigate, params }) {
   // Applied Jobs State (per user)
   const appliedJobsStorageKey = `it_blog_applied_jobs_${currentUser?.id || "guest"}`;
   const [appliedJobs, setAppliedJobs] = useState(() => {
+    if (!currentUser?.id) return [];
     try {
-      const raw = localStorage.getItem(`it_blog_applied_jobs_${currentUser?.id || "guest"}`);
+      const raw = localStorage.getItem(`it_blog_applied_jobs_${currentUser.id}`);
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -127,9 +130,22 @@ export default function JobsPage({ onNavigate, params }) {
     let cancelled = false;
     Promise.resolve().then(() => {
       if (cancelled) return;
+      if (!currentUser?.id) {
+        setSavedJobIds([]);
+        setAppliedJobs([]);
+        setShowSavedOnly(false);
+        setShowAppliedOnly(false);
+        return;
+      }
       try {
-        const raw = localStorage.getItem(appliedJobsStorageKey);
-        setAppliedJobs(raw ? JSON.parse(raw) : []);
+        const rawSaved = localStorage.getItem(savedJobsStorageKey);
+        setSavedJobIds(rawSaved ? JSON.parse(rawSaved) : []);
+      } catch {
+        setSavedJobIds([]);
+      }
+      try {
+        const rawApplied = localStorage.getItem(appliedJobsStorageKey);
+        setAppliedJobs(rawApplied ? JSON.parse(rawApplied) : []);
       } catch {
         setAppliedJobs([]);
       }
@@ -137,7 +153,7 @@ export default function JobsPage({ onNavigate, params }) {
     return () => {
       cancelled = true;
     };
-  }, [appliedJobsStorageKey]);
+  }, [savedJobsStorageKey, appliedJobsStorageKey, currentUser?.id]);
 
   // AI Job Filter & Google Search States
   const [showAiFilterModal, setShowAiFilterModal] = useState(false);
@@ -362,7 +378,7 @@ export default function JobsPage({ onNavigate, params }) {
         const exists = prev.some((id) => String(id) === String(jobId));
         const next = exists ? prev.filter((id) => String(id) !== String(jobId)) : [...prev, String(jobId)];
         try {
-          localStorage.setItem("it_blog_saved_jobs", JSON.stringify(next));
+          localStorage.setItem(savedJobsStorageKey, JSON.stringify(next));
         } catch {
           // ignore
         }
